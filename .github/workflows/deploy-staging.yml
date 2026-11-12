@@ -1,0 +1,261 @@
+# Staging continuous deployment (ADR-0013, runbook: docs/runbooks/deploy.md).
+#
+# On every push (merge) to develop:
+#   1. the full CI suite (lint, typecheck, unit + e2e tests, build, OpenAPI check)
+#   2. build images, tag them with the commit SHA and push them to GitHub Container Registry
+#   3. over SSH: render .env from GitHub secrets, copy compose/Caddy/scripts, then
+#      bin/deploy.sh <sha> (safety backup, prisma migrate deploy, restart, health checks)
+#   4. smoke tests against the public URLs
+#
+# Run it by hand (Actions → Deploy staging → Run workflow):
+#   - image_tag empty:   test, build and deploy the chosen branch
+#   - image_tag = a SHA: ROLLBACK / redeploy that existing release without rebuilding
+#   - seed = true:       wipe the staging database and load the demo data (first deploy)
+name: Deploy staging
+
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: 'Existing image tag (full commit SHA) to deploy without rebuilding, e.g. for a rollback. Leave empty to build this branch.'
+        required: false
+        default: ''
+      seed:
+        description: 'WIPE the staging database and load demo data (first deploy only)'
+        type: boolean
+        default: false
+
+# One deployment at a time; a newer push waits instead of cancelling a half-done deploy.
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ inputs.image_tag || github.sha }}
+
+jobs:
+  ci:
+    name: CI
+    if: ${{ !inputs.image_tag }}
+    uses: ./.github/workflows/ci.yml
+
+  images:
+    name: Image (${{ matrix.app }})
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { app: api, context: ., file: infra/docker/api.Dockerfile }
+          - { app: worker, context: ., file: infra/docker/worker.Dockerfile }
+          - { app: backup, context: infra/backup, file: infra/backup/Dockerfile }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Image name
+        id: name
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/digimart360-${{ matrix.app }}" >> "$GITHUB_OUTPUT"
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          push: true
+          build-args: APP_VERSION=${{ env.TAG }}
+          tags: ${{ steps.name.outputs.image }}:${{ env.TAG }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.app }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.app }}
+
+  # The web image bakes in the staging URLs and browser Sentry DSN (NEXT_PUBLIC_*), so it is
+  # built with the staging environment's variables and published as digimart360-web-staging.
+  web-image:
+    name: Image (web-staging)
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: staging
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Image name
+        id: name
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/digimart360-web-staging" >> "$GITHUB_OUTPUT"
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infra/docker/web.Dockerfile
+          push: true
+          build-args: |
+            APP_VERSION=${{ env.TAG }}
+            NEXT_PUBLIC_SITE_URL=https://${{ vars.WEB_DOMAIN }}
+            NEXT_PUBLIC_API_URL=https://${{ vars.API_DOMAIN }}
+            NEXT_PUBLIC_APP_ENV=staging
+            NEXT_PUBLIC_SENTRY_DSN=${{ secrets.SENTRY_DSN_WEB }}
+            SENTRY_ORG=${{ vars.SENTRY_ORG }}
+            SENTRY_PROJECT=${{ vars.SENTRY_PROJECT_WEB }}
+          # Optional source-map upload; a BuildKit secret never lands in an image layer.
+          secrets: |
+            sentry_auth_token=${{ secrets.SENTRY_AUTH_TOKEN }}
+          tags: ${{ steps.name.outputs.image }}:${{ env.TAG }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=web-staging
+          cache-to: type=gha,mode=max,scope=web-staging
+
+  deploy:
+    name: Deploy to staging
+    needs: [ci, images, web-image]
+    # Runs after a successful build, or straight away for a rollback (image_tag given).
+    if: >-
+      ${{ !cancelled() && (inputs.image_tag ||
+      (needs.images.result == 'success' && needs.web-image.result == 'success')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: staging
+      url: https://${{ vars.WEB_DOMAIN }}
+    permissions:
+      contents: read
+      packages: read
+    env:
+      SSH_TARGET: ${{ vars.SSH_USER || 'deploy' }}@${{ vars.SSH_HOST }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Registry
+        id: registry
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+
+      - name: Check the images exist (rollbacks)
+        env:
+          REGISTRY: ${{ steps.registry.outputs.name }}
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          for app in api worker backup web-staging; do
+            docker manifest inspect "$REGISTRY/digimart360-$app:$TAG" > /dev/null \
+              || { echo "::error::$REGISTRY/digimart360-$app:$TAG does not exist. Use a full SHA of a commit that was deployed before."; exit 1; }
+          done
+
+      - name: SSH key
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          [[ -n "$SSH_PRIVATE_KEY" && -n "$SSH_KNOWN_HOSTS" && -n "${{ vars.SSH_HOST }}" ]] \
+            || { echo "::error::Set SSH_PRIVATE_KEY, SSH_KNOWN_HOSTS (secrets) and SSH_HOST (variable) on the staging environment."; exit 1; }
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          # Pinned host key: never trust whatever answers on first connect.
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf 'Host *\n  IdentitiesOnly yes\n  ServerAliveInterval 30\n  StrictHostKeyChecking yes\n' > ~/.ssh/config
+
+      - name: Render .env from secrets
+        env:
+          IMAGE_REGISTRY: ${{ steps.registry.outputs.name }}
+          WEB_DOMAIN: ${{ vars.WEB_DOMAIN }}
+          API_DOMAIN: ${{ vars.API_DOMAIN }}
+          ACME_EMAIL: ${{ vars.ACME_EMAIL }}
+          LOG_LEVEL: ${{ vars.LOG_LEVEL }}
+          TRUST_PROXY_HOPS: ${{ vars.TRUST_PROXY_HOPS }}
+          MAILPIT_USER: ${{ vars.MAILPIT_USER }}
+          GOOGLE_CLIENT_IDS: ${{ vars.GOOGLE_CLIENT_IDS }}
+          GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+          CLOUDINARY_CLOUD_NAME: ${{ vars.CLOUDINARY_CLOUD_NAME }}
+          MAIL_FROM: ${{ vars.MAIL_FROM }}
+          BACKUP_TIME: ${{ vars.BACKUP_TIME }}
+          BACKUP_RETENTION_DAYS: ${{ vars.BACKUP_RETENTION_DAYS }}
+          BACKUP_S3_BUCKET: ${{ vars.BACKUP_S3_BUCKET }}
+          BACKUP_S3_ENDPOINT: ${{ vars.BACKUP_S3_ENDPOINT }}
+          BACKUP_S3_PREFIX: ${{ vars.BACKUP_S3_PREFIX }}
+          BACKUP_S3_REGION: ${{ vars.BACKUP_S3_REGION }}
+          INVOICE_LEGAL_NAME: ${{ vars.INVOICE_LEGAL_NAME }}
+          INVOICE_GSTIN: ${{ vars.INVOICE_GSTIN }}
+          INVOICE_ADDRESS: ${{ vars.INVOICE_ADDRESS }}
+          INVOICE_EMAIL: ${{ vars.INVOICE_EMAIL }}
+          INVOICE_SAC: ${{ vars.INVOICE_SAC }}
+          RAZORPAY_KEY_ID: ${{ vars.RAZORPAY_KEY_ID }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          REDIS_PASSWORD: ${{ secrets.REDIS_PASSWORD }}
+          JWT_ACCESS_SECRET: ${{ secrets.JWT_ACCESS_SECRET }}
+          OTP_HMAC_SECRET: ${{ secrets.OTP_HMAC_SECRET }}
+          MAILPIT_PASSWORD_HASH: ${{ secrets.MAILPIT_PASSWORD_HASH }}
+          CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
+          CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+          SMTP_URL: ${{ secrets.SMTP_URL }}
+          SENTRY_DSN_BACKEND: ${{ secrets.SENTRY_DSN_BACKEND }}
+          SENTRY_DSN_WEB: ${{ secrets.SENTRY_DSN_WEB }}
+          BACKUP_HEARTBEAT_URL: ${{ secrets.BACKUP_HEARTBEAT_URL }}
+          BACKUP_S3_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_ACCESS_KEY_ID }}
+          BACKUP_S3_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET_ACCESS_KEY }}
+          RAZORPAY_KEY_SECRET: ${{ secrets.RAZORPAY_KEY_SECRET }}
+          RAZORPAY_WEBHOOK_SECRET: ${{ secrets.RAZORPAY_WEBHOOK_SECRET }}
+        run: |
+          umask 077
+          mkdir -p bundle/bin bundle/caddy
+          bash infra/staging/render-env.sh > bundle/.env
+          cp infra/docker-compose.staging.yml bundle/
+          cp infra/caddy/Caddyfile bundle/caddy/
+          cp infra/staging/bin/* bundle/bin/
+
+      - name: Upload configuration
+        run: |
+          tar -C bundle -czf - . | ssh "$SSH_TARGET" \
+            'umask 077 && tar -xzf - -C /opt/digimart --no-same-owner --no-overwrite-dir && chmod 750 /opt/digimart/bin/* && chmod 600 /opt/digimart/.env'
+          rm -rf bundle
+
+      - name: Deploy ${{ env.TAG }}
+        env:
+          SEED: ${{ inputs.seed && '--seed' || '' }}
+        run: |
+          # Short-lived pull credentials: this job's token, removed again right after.
+          echo "${{ secrets.GITHUB_TOKEN }}" | ssh "$SSH_TARGET" "docker login ghcr.io -u '${{ github.actor }}' --password-stdin" > /dev/null
+          status=0
+          ssh "$SSH_TARGET" "bash /opt/digimart/bin/deploy.sh '$TAG' $SEED" || status=$?
+          ssh "$SSH_TARGET" 'docker logout ghcr.io' > /dev/null || true
+          exit $status
+
+      - name: Smoke tests
+        run: |
+          set -euo pipefail
+          api="https://${{ vars.API_DOMAIN }}"
+          web="https://${{ vars.WEB_DOMAIN }}"
+          get() { curl -fsS --retry 10 --retry-all-errors --retry-delay 6 --max-time 20 "$@"; }
+          get "$api/ready" > /dev/null
+          version="$(get "$api/health" | jq -r .data.version)"
+          [[ "$version" == "$TAG" ]] || { echo "::error::API runs $version, expected $TAG"; exit 1; }
+          [[ "$(get "$web/api/health" | jq -r .data.version)" == "$TAG" ]] || { echo "::error::web runs another version"; exit 1; }
+          get "$web/" | grep -q 'Digimart 360' || { echo "::error::homepage did not render"; exit 1; }
+          get -o /dev/null "$api/api/v1/categories"
+          {
+            echo "### Staging is running \`${TAG:0:12}\`"
+            echo "- Web: $web"
+            echo "- API: $api (Swagger: $api/api/docs)"
+            echo "- Rollback: run this workflow with image_tag = the previous SHA, or \`bin/deploy.sh --rollback\` on the server"
+          } >> "$GITHUB_STEP_SUMMARY"

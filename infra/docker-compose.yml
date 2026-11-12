@@ -1,0 +1,144 @@
+# Digimart 360 local environment.
+#
+#   docker compose up -d                    # PostgreSQL, Redis, Mailpit (for `pnpm dev`)
+#   docker compose --profile search up -d   # + Meilisearch (Phase 5)
+#   docker compose --profile apps up --build  # + api, worker, web, nginx gateway from the
+#                                             #   production Dockerfiles (http://localhost:8080)
+#
+# Run from the repo root (compose.yaml includes this file).
+name: digimart360
+
+x-app-env: &app-env
+  NODE_ENV: production
+  APP_ENV: development
+  LOG_LEVEL: info
+  DATABASE_URL: postgresql://digimart:digimart@postgres:5432/digimart
+  REDIS_URL: redis://redis:6379/0
+  SMTP_URL: smtp://mailpit:1025
+  WEB_URL: http://localhost:8080
+  # Local-only placeholders; real secrets come from the platform secret manager.
+  JWT_ACCESS_SECRET: dev-only-access-secret-change-me-0123456789abcdef
+  OTP_HMAC_SECRET: dev-only-otp-hmac-secret-change-me-0123456789abcdef
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: digimart
+      POSTGRES_PASSWORD: digimart
+      POSTGRES_DB: digimart
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U digimart -d digimart']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes']
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Catches every outgoing email (OTP codes, enquiry alerts). UI: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.33
+    restart: unless-stopped
+    ports:
+      - '1025:1025'
+      - '8025:8025'
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  meilisearch:
+    image: getmeili/meilisearch:v1.56
+    profiles: [search]
+    environment:
+      MEILI_ENV: development
+      MEILI_MASTER_KEY: dev-master-key-change-me-0123456789
+      MEILI_NO_ANALYTICS: 'true'
+    ports:
+      - '7700:7700'
+    volumes:
+      - meili-data:/meili_data
+
+  # ---- Full stack from production images (profile: apps) ----
+
+  migrate:
+    profiles: [apps]
+    build: { context: .., dockerfile: infra/docker/api.Dockerfile }
+    image: digimart360/api:local
+    command: ['node_modules/.bin/prisma', 'migrate', 'deploy']
+    environment: *app-env
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    profiles: [apps]
+    image: digimart360/api:local
+    environment:
+      <<: *app-env
+      CORS_ORIGINS: http://localhost:8080
+      TRUST_PROXY_HOPS: '1'
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  worker:
+    profiles: [apps]
+    build: { context: .., dockerfile: infra/docker/worker.Dockerfile }
+    image: digimart360/worker:local
+    environment: *app-env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      mailpit: { condition: service_healthy }
+
+  web:
+    profiles: [apps]
+    build:
+      context: ..
+      dockerfile: infra/docker/web.Dockerfile
+      args:
+        NEXT_PUBLIC_SITE_URL: http://localhost:8080
+        NEXT_PUBLIC_API_URL: http://localhost:8080
+    image: digimart360/web:local
+    environment:
+      APP_ENV: development
+      API_URL: http://api:4000
+      NEXT_PUBLIC_SITE_URL: http://localhost:8080
+      NEXT_PUBLIC_API_URL: http://localhost:8080
+    depends_on:
+      api: { condition: service_healthy }
+
+  gateway:
+    profiles: [apps]
+    image: nginx:1.27-alpine
+    ports:
+      - '8080:80'
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      api: { condition: service_healthy }
+      web: { condition: service_healthy }
+
+volumes:
+  postgres-data:
+  redis-data:
+  meili-data:

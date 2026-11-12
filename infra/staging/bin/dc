@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# docker compose for this environment, with secrets (.env) and the running release
+# (release.env) loaded. Usage: bin/dc ps | bin/dc logs -f --tail=100 api | bin/dc exec backup backup.sh
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+args=(--project-directory "$ROOT" -f "$ROOT/docker-compose.staging.yml" --env-file "$ROOT/.env")
+[[ -f "$ROOT/release.env" ]] && args+=(--env-file "$ROOT/release.env")
+exec docker compose "${args[@]}" "$@"

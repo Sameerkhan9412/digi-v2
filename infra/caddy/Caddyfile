@@ -1,0 +1,89 @@
+# Digimart 360 staging edge (ADR-0013). Caddy obtains and renews Let's Encrypt certificates
+# for both hosts automatically once their DNS A records point at this server.
+# Domains and secrets come from the container environment (docker-compose.staging.yml).
+
+{
+	email {$ACME_EMAIL}
+	# No trusted_proxies: clients connect directly, so Caddy replaces any X-Forwarded-For they
+	# send with their real address. (Add Cloudflare's ranges here if you enable its proxy.)
+
+	# Seller websites (ADR-0019): certificates for <subdomain>.<sites root> and for sellers' own
+	# domains are issued on the first visit, but only when the API says the name is one of ours.
+	on_demand_tls {
+		ask http://api:4000/api/v1/sites/tls-allowed
+	}
+}
+
+(common) {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		# Staging must never appear in search results.
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+		-X-Powered-By
+	}
+	# Structured access log: one JSON object per request, to the container log.
+	log {
+		output stdout
+		format json
+	}
+}
+
+# API: web (server side and browser), Android app, Swagger at /api/docs.
+{$API_DOMAIN} {
+	import common
+	# The API caps JSON bodies at 1 MB itself; uploads go straight to Cloudinary.
+	request_body {
+		max_size 2MB
+	}
+	reverse_proxy api:4000 {
+		health_uri /health
+		health_interval 15s
+	}
+}
+
+{$WEB_DOMAIN} {
+	import common
+
+	# Mailpit (all staging email), for QA reading sign-in codes. Basic auth.
+	handle /_mail/* {
+		basic_auth {
+			{$MAILPIT_USER} {$MAILPIT_PASSWORD_HASH}
+		}
+		reverse_proxy mailpit:8025
+	}
+
+	handle {
+		reverse_proxy web:3000 {
+			health_uri /api/health
+			health_interval 15s
+		}
+	}
+}
+
+# Seller websites (ADR-0019): every other host name. Caddy asks the API before it requests a
+# certificate, so this only ever serves verified custom domains and existing seller subdomains;
+# the web app's middleware then routes the Host header to the right site, or a friendly
+# placeholder. Needs a wildcard DNS record (*.<sites root>) and sellers' CNAME/A records pointing
+# at this server. Production note: Let's Encrypt allows 50 new certificates per registered
+# domain per week, so a wildcard certificate (DNS challenge) is the better fit for subdomains
+# once more sellers than that sign up in a week.
+https:// {
+	tls {
+		on_demand
+	}
+	import common
+	reverse_proxy web:3000 {
+		health_uri /api/health
+		health_interval 15s
+	}
+}
+
+# Plain HTTP for those hosts goes to HTTPS (ACME challenges are answered before this runs).
+http:// {
+	redir https://{host}{uri} permanent
+}

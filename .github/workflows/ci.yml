@@ -1,0 +1,128 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    # develop runs this through deploy-staging.yml (workflow_call) so tests gate every deploy.
+    branches: [main]
+  workflow_call:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  TURBO_TELEMETRY_DISABLED: 1
+  NEXT_TELEMETRY_DISABLED: 1
+  HUSKY: 0
+
+jobs:
+  verify:
+    name: Lint, typecheck, test, build, OpenAPI
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: digimart
+          POSTGRES_PASSWORD: digimart
+          POSTGRES_DB: digimart_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U digimart -d digimart_test"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://digimart:digimart@localhost:5432/digimart_test
+      REDIS_URL: redis://localhost:6379/0
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4 # version from package.json "packageManager"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Turborepo cache
+        uses: actions/cache@v4
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-${{ runner.os }}-
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Format check
+        run: pnpm format:check
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Unit tests
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build
+
+      - name: OpenAPI spec and client are up to date
+        run: |
+          pnpm openapi:check || {
+            echo "::error::packages/api-client is stale. Run 'pnpm openapi:generate' and commit the result."
+            exit 1
+          }
+
+      - name: Apply migrations to the test database
+        run: pnpm db:deploy
+
+      - name: Seed runs cleanly (e2e tests wipe it again)
+        run: pnpm db:seed
+
+      - name: API e2e tests
+        run: pnpm test:e2e
+
+  docker:
+    name: Docker image (${{ matrix.app }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { app: api, context: ., file: infra/docker/api.Dockerfile }
+          - { app: worker, context: ., file: infra/docker/worker.Dockerfile }
+          - { app: web, context: ., file: infra/docker/web.Dockerfile }
+          - { app: backup, context: infra/backup, file: infra/backup/Dockerfile }
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      # Build only (no push) to prove every Dockerfile still works. Images are pushed to GHCR
+      # and deployed by deploy-staging.yml (ADR-0013).
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          push: false
+          build-args: APP_VERSION=${{ github.sha }}
+          tags: digimart360/${{ matrix.app }}:${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.app }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.app }}

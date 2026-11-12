@@ -1,0 +1,222 @@
+# Digimart 360 staging: one Ubuntu VPS, Docker Compose, Caddy for automatic HTTPS (ADR-0013).
+#
+# Lives on the server at /opt/digimart/docker-compose.staging.yml, copied there by the deploy
+# workflow (.github/workflows/deploy-staging.yml). Never run it by hand without the wrapper:
+#
+#   /opt/digimart/bin/dc ps | logs -f api | exec backup backup.sh | …
+#
+# Interpolated from two files the workflow writes on the server:
+#   .env         secrets and settings, rendered from GitHub secrets/variables (mode 600)
+#   release.env  IMAGE_TAG of the running release (written by bin/deploy.sh)
+#
+# Only Caddy publishes ports (80, 443). PostgreSQL, Redis and the apps are reachable only on
+# the internal Docker network.
+name: digimart-staging
+
+x-logging:
+  &logging # Structured JSON lines (pino) to Docker's log files, rotated so the disk never fills.
+  driver: json-file
+  options: { max-size: '20m', max-file: '5', tag: '{{.Name}}' }
+
+x-restart: &restart
+  restart: unless-stopped
+  logging: *logging
+
+# Shared by api, worker and the one-off migrate/seed/admin containers.
+x-backend-env: &backend-env
+  NODE_ENV: production
+  APP_ENV: staging
+  APP_VERSION: ${IMAGE_TAG:?run through bin/dc so release.env is loaded}
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  DATABASE_URL: postgresql://digimart:${POSTGRES_PASSWORD:?}@postgres:5432/digimart?connection_limit=10
+  REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379/0
+  CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
+  CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
+  CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
+  CLOUDINARY_FOLDER: digimart360/staging
+  SENTRY_DSN: ${SENTRY_DSN_BACKEND:-}
+
+services:
+  postgres:
+    <<: *restart
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: digimart
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: digimart
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    shm_size: 256mb
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U digimart -d digimart']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    <<: *restart
+    image: redis:7-alpine
+    command: ['redis-server', '--appendonly', 'yes', '--requirepass', '${REDIS_PASSWORD:?}']
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?}
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Staging catches all email by default so QA can read sign-in codes and seeded accounts
+  # never email real people. UI: https://<web domain>/_mail/ (basic auth, see Caddyfile).
+  # Set SMTP_URL (GitHub secret) to send real email instead.
+  mailpit:
+    <<: *restart
+    image: axllent/mailpit:v1.33
+    environment:
+      MP_WEBROOT: /_mail/
+      MP_MAX_MESSAGES: '5000'
+      MP_DATABASE: /data/mailpit.db
+    volumes:
+      - mailpit-data:/data
+
+  # One-off tasks with the API image (bin/deploy.sh runs migrations before every release):
+  #   bin/dc run --rm migrate                                       # prisma migrate deploy
+  #   bin/dc run --rm migrate node dist/seed/prisma/seed.js         # WIPES and re-seeds
+  #   bin/dc run --rm migrate node dist/cli/create-admin.js --email you@company.com
+  # Only the database is needed, so no auth secrets are passed in.
+  migrate:
+    image: ${IMAGE_REGISTRY:?}/digimart360-api:${IMAGE_TAG:?}
+    profiles: [tools]
+    command: ['node_modules/.bin/prisma', 'migrate', 'deploy']
+    environment: *backend-env
+    depends_on:
+      postgres: { condition: service_healthy }
+    logging: *logging
+
+  api:
+    <<: *restart
+    image: ${IMAGE_REGISTRY:?}/digimart360-api:${IMAGE_TAG:?}
+    environment:
+      <<: *backend-env
+      PORT: '4000'
+      CORS_ORIGINS: https://${WEB_DOMAIN:?}
+      # Exactly one proxy (Caddy) in front: its X-Forwarded-For entry is the real client IP.
+      # If you put Cloudflare's proxy (orange cloud) in front too, set this to 2.
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
+      # Seller sites (ADR-0017): <subdomain>.<SITES_ROOT_DOMAIN>, needs a wildcard DNS record.
+      # Certificates are issued on demand by Caddy (ADR-0019).
+      SITES_ROOT_DOMAIN: ${SITES_ROOT_DOMAIN:-${WEB_DOMAIN}}
+      # Custom domains (ADR-0019): sellers CNAME to SITES_CNAME_TARGET (default sites.<root>); bare
+      # domains use an A record to SITES_SERVER_IP, this server's public IPv4.
+      SITES_CNAME_TARGET: ${SITES_CNAME_TARGET:-}
+      SITES_SERVER_IP: ${SITES_SERVER_IP:-}
+      SWAGGER_ENABLED: 'true'
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?}
+      OTP_HMAC_SECRET: ${OTP_HMAC_SECRET:?}
+      GOOGLE_CLIENT_IDS: ${GOOGLE_CLIENT_IDS:-}
+      SENTRY_TRACES_SAMPLE_RATE: '0.2'
+      # Payments (ADR-0014): Razorpay TEST keys on staging; GST identity for invoices.
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+      INVOICE_LEGAL_NAME: ${INVOICE_LEGAL_NAME:-}
+      INVOICE_GSTIN: ${INVOICE_GSTIN:-}
+      INVOICE_ADDRESS: ${INVOICE_ADDRESS:-}
+      INVOICE_EMAIL: ${INVOICE_EMAIL:-}
+      INVOICE_SAC: ${INVOICE_SAC:-998365}
+      # Staging invoices are numbered separately so they never look like real ones.
+      INVOICE_PREFIX: STG
+      CREDIT_NOTE_PREFIX: STGC
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  worker:
+    <<: *restart
+    image: ${IMAGE_REGISTRY:?}/digimart360-worker:${IMAGE_TAG:?}
+    environment:
+      <<: *backend-env
+      WORKER_PORT: '4001'
+      SMTP_URL: ${SMTP_URL:-smtp://mailpit:1025}
+      MAIL_FROM: ${MAIL_FROM:-Digimart 360 Staging <no-reply@example.com>}
+      WEB_URL: https://${WEB_DOMAIN:?}
+      WHATSAPP_ENABLED: 'false'
+      SITES_ROOT_DOMAIN: ${SITES_ROOT_DOMAIN:-${WEB_DOMAIN}}
+      SITES_CNAME_TARGET: ${SITES_CNAME_TARGET:-}
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      mailpit: { condition: service_started }
+    # BullMQ finishes in-flight jobs on SIGTERM; give it time.
+    stop_grace_period: 30s
+
+  web:
+    <<: *restart
+    # Built per environment: NEXT_PUBLIC_* values are baked in (ADR-0005).
+    image: ${IMAGE_REGISTRY:?}/digimart360-web-staging:${IMAGE_TAG:?}
+    environment:
+      NODE_ENV: production
+      APP_ENV: staging
+      APP_VERSION: ${IMAGE_TAG:?}
+      API_URL: http://api:4000
+      NEXT_PUBLIC_SITE_URL: https://${WEB_DOMAIN:?}
+      SITES_ROOT_DOMAIN: ${SITES_ROOT_DOMAIN:-${WEB_DOMAIN}}
+      NEXT_PUBLIC_API_URL: https://${API_DOMAIN:?}
+      NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${GOOGLE_WEB_CLIENT_ID:-}
+      SENTRY_DSN: ${SENTRY_DSN_WEB:-}
+    depends_on:
+      api: { condition: service_healthy }
+
+  caddy:
+    <<: *restart
+    image: caddy:2.10-alpine
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp' # HTTP/3
+    environment:
+      WEB_DOMAIN: ${WEB_DOMAIN:?}
+      API_DOMAIN: ${API_DOMAIN:?}
+      ACME_EMAIL: ${ACME_EMAIL:?}
+      MAILPIT_USER: ${MAILPIT_USER:-qa}
+      MAILPIT_PASSWORD_HASH: ${MAILPIT_PASSWORD_HASH:?}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificates and ACME account: keep this volume, or Let's Encrypt rate limits bite.
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      api: { condition: service_healthy }
+      web: { condition: service_healthy }
+
+  backup:
+    <<: *restart
+    image: ${IMAGE_REGISTRY:?}/digimart360-backup:${IMAGE_TAG:?}
+    environment:
+      APP_ENV: staging
+      PGHOST: postgres
+      PGUSER: digimart
+      PGDATABASE: digimart
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+      BACKUP_TIME: ${BACKUP_TIME:-21:30}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+      BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+      BACKUP_S3_PREFIX: ${BACKUP_S3_PREFIX:-digimart}
+      AWS_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_ACCESS_KEY:-}
+      AWS_DEFAULT_REGION: ${BACKUP_S3_REGION:-auto}
+      BACKUP_HEARTBEAT_URL: ${BACKUP_HEARTBEAT_URL:-}
+    volumes:
+      # A host directory (not a named volume) so backups are easy to find, copy and restore.
+      - ./backups:/backups
+    depends_on:
+      postgres: { condition: service_healthy }
+
+volumes:
+  postgres-data:
+  redis-data:
+  mailpit-data:
+  caddy-data:
+  caddy-config:

@@ -1,0 +1,45 @@
+{
+  "name": "digimart360",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Digimart 360 — Your Gateway to Global Trade. B2B marketplace monorepo.",
+  "packageManager": "pnpm@10.34.9",
+  "engines": {
+    "node": ">=22.12.0",
+    "pnpm": ">=10"
+  },
+  "scripts": {
+    "bootstrap": "node scripts/setup-env.mjs && pnpm install && docker compose up -d --wait && pnpm db:migrate",
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:e2e": "turbo run test:e2e",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:generate": "pnpm --filter @digimart/api db:generate",
+    "db:migrate": "pnpm --filter @digimart/api db:migrate",
+    "db:deploy": "pnpm --filter @digimart/api db:deploy",
+    "db:seed": "pnpm --filter @digimart/api db:seed",
+    "db:studio": "pnpm --filter @digimart/api db:studio",
+    "admin:create": "pnpm --filter @digimart/api admin:create",
+    "openapi:generate": "turbo run build --filter=@digimart/api && pnpm --filter @digimart/api openapi:generate && pnpm --filter @digimart/api-client generate",
+    "openapi:check": "pnpm openapi:generate && git diff --exit-code -- packages/api-client/openapi.json packages/api-client/src/schema.ts",
+    "infra:up": "docker compose up -d --wait",
+    "infra:down": "docker compose down",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^20.5.3",
+    "@commitlint/config-conventional": "^20.5.3",
+    "husky": "^9.1.7",
+    "lint-staged": "^16.4.0",
+    "prettier": "^3.9.10",
+    "turbo": "^2.11.10",
+    "typescript": "~5.9.3"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,mjs,cjs,json,md,yml,yaml,css}": "prettier --write --ignore-unknown"
+  }
+}

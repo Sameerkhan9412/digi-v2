@@ -1,0 +1,10 @@
+node_modules
+dist
+.next
+.turbo
+coverage
+pnpm-lock.yaml
+# generated from the API — never hand-edit
+packages/api-client/openapi.json
+packages/api-client/src/schema.ts
+CLAUDE.md

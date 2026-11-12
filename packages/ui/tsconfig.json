@@ -1,0 +1,9 @@
+{
+  "extends": "@digimart/config/tsconfig/react-lib.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": "src",
+    "types": ["node"]
+  },
+  "include": ["src"]
+}

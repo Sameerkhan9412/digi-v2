@@ -1,0 +1,124 @@
+/*
+ * Digimart 360 neumorphic theme for Tailwind CSS v4.
+ * Import after `@import "tailwindcss";` in the app stylesheet.
+ * Values mirror src/tokens.ts; tokens.test.ts fails if they drift.
+ *
+ * Utilities this produces: bg-surface, text-navy, text-brand-strong, bg-accent-strong,
+ * shadow-neu-raised, shadow-neu-raised-sm, shadow-neu-inset, shadow-neu-flat,
+ * rounded-card, rounded-control, font-heading, font-sans, ease-neu, animate-shimmer.
+ */
+
+@theme {
+  --color-surface: #e8eef1;
+  --color-shadow-dark: #c5d0d6;
+  --color-shadow-light: #ffffff;
+  --color-brand: #009a5e;
+  --color-brand-strong: #007a4b;
+  --color-navy: #003c48;
+  --color-teal: #0c6078;
+  --color-accent: #eb6a0a;
+  --color-accent-strong: #bf4e00;
+  --color-muted: #526b76;
+  --color-edge: #73878f;
+  --color-danger: #d64545;
+  --color-danger-strong: #b42318;
+  --color-success: #009a5e;
+  --color-success-strong: #007a4b;
+  --color-warning: #e9a23b;
+  --color-white: #ffffff;
+
+  --shadow-neu-raised: 8px 8px 16px var(--shadow-dark), -8px -8px 16px var(--shadow-light);
+  --shadow-neu-raised-sm: 4px 4px 8px var(--shadow-dark), -4px -4px 8px var(--shadow-light);
+  --shadow-neu-inset: inset 4px 4px 8px var(--shadow-dark), inset -4px -4px 8px var(--shadow-light);
+  --shadow-neu-raised-lg: 12px 12px 24px var(--shadow-dark), -12px -12px 24px var(--shadow-light);
+  --shadow-neu-flat: none;
+
+  --radius-card: 16px;
+  --radius-control: 12px;
+
+  --font-heading: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  --ease-neu: cubic-bezier(0, 0, 0.2, 1);
+
+  --animate-shimmer: neu-shimmer 1.6s ease-in-out infinite;
+  --animate-toast-in: neu-toast-in 200ms cubic-bezier(0, 0, 0.2, 1);
+
+  @keyframes neu-shimmer {
+    0% {
+      background-position: 100% 0;
+    }
+    100% {
+      background-position: -100% 0;
+    }
+  }
+
+  @keyframes neu-toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+/* Runtime variables. Shadows reference these so a theme switch only swaps three values. */
+:root {
+  --surface: var(--color-surface);
+  --shadow-dark: var(--color-shadow-dark);
+  --shadow-light: var(--color-shadow-light);
+  color-scheme: light;
+}
+
+/* Dark theme (Later): same tokens, darker surface and matching shadows. */
+[data-theme='dark'] {
+  --surface: #1e2a30;
+  --shadow-dark: #141d21;
+  --shadow-light: #28373f;
+  color-scheme: dark;
+}
+
+@layer base {
+  html {
+    background-color: var(--surface);
+    color: var(--color-navy);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  @media (min-width: 768px) {
+    html {
+      font-size: 16px;
+    }
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-heading);
+    line-height: 1.25;
+  }
+
+  /* Shadows alone are not a reliable focus cue: always show a 2px brand ring. */
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

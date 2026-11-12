@@ -1,0 +1,1133 @@
+// Digimart 360 database schema (PostgreSQL 16, Prisma 6).
+//
+// Conventions
+// - cuid() ids, createdAt/updatedAt on every model.
+// - An index for every foreign key and every column used in filters or sorting.
+// - Money is Decimal(14, 2) in INR. Clients format with Intl.NumberFormat('en-IN').
+// - Modules own their tables (ADR-0002): other modules go through the owning service.
+// - Auth deviates from the brief's NextAuth tables on purpose: OAuthAccount + RefreshToken +
+//   EmailOtp replace Account / Session / VerificationToken (ADR-0004).
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+  binaryTargets   = ["native", "linux-musl-openssl-3.0.x", "debian-openssl-3.0.x"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  /// Trigram similarity for typo-tolerant search and autocomplete (ADR-0008).
+  extensions = [pg_trgm]
+}
+
+// ───────────────────────────── enums ─────────────────────────────
+
+enum Role {
+  BUYER
+  SELLER
+  ADMIN
+}
+
+enum ClientPlatform {
+  WEB
+  ANDROID
+}
+
+enum OAuthProvider {
+  GOOGLE
+}
+
+enum BusinessType {
+  MANUFACTURER
+  EXPORTER
+  WHOLESALER
+  DISTRIBUTOR
+  RETAILER
+  SERVICE_PROVIDER
+  TRADER
+}
+
+enum CompanyStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum SiteStatus {
+  DRAFT
+  PUBLISHED
+  UNPUBLISHED
+}
+
+enum ProductStatus {
+  DRAFT
+  PENDING
+  ACTIVE
+  REJECTED
+}
+
+enum EnquiryStatus {
+  NEW
+  CONTACTED
+  QUOTED
+  WON
+  LOST
+}
+
+enum LeadSource {
+  MARKETPLACE
+  WEBSITE
+  /// Thread opened by a seller quoting on a buy lead.
+  BUY_LEAD
+  /// A signed-in buyer viewed the seller's full contact details.
+  CONTACT_REVEAL
+}
+
+enum MessageKind {
+  TEXT
+  QUOTATION
+  SYSTEM
+}
+
+enum RequirementStatus {
+  PENDING
+  OPEN
+  CLOSED
+  SPAM
+}
+
+enum QuotationStatus {
+  SENT
+  ACCEPTED
+  REJECTED
+}
+
+enum TestimonialRole {
+  BUYER
+  SELLER
+}
+
+enum FaqAudience {
+  BUYER
+  SELLER
+  GENERAL
+}
+
+enum NotificationType {
+  ENQUIRY_NEW
+  QUOTATION_NEW
+  QUOTATION_UPDATED
+  MESSAGE_NEW
+  BUY_LEAD_MATCH
+  ACCOUNT
+  SYSTEM
+  /// Plan activation, expiry reminders, invoices, refunds (always sent).
+  BILLING
+}
+
+enum SubscriptionStatus {
+  /// Paid renewal that starts when the current term ends.
+  SCHEDULED
+  ACTIVE
+  EXPIRED
+  /// Replaced by a higher plan before its end.
+  UPGRADED
+  REFUNDED
+}
+
+enum PaymentKind {
+  PLAN
+  CREDIT_PACK
+}
+
+enum PaymentStatus {
+  /// Razorpay order created; waiting for the buyer to pay.
+  CREATED
+  PAID
+  FAILED
+  PARTIALLY_REFUNDED
+  REFUNDED
+}
+
+enum RefundStatus {
+  PENDING
+  PROCESSED
+  FAILED
+}
+
+enum InvoiceType {
+  INVOICE
+  CREDIT_NOTE
+}
+
+enum MatchChannel {
+  /// Emailed at once (paid plans).
+  INSTANT
+  /// Collected into the next daily digest (free plan, or over the instant cap).
+  DIGEST
+}
+
+enum CreditReason {
+  PLAN_GRANT
+  PACK_PURCHASE
+  ADMIN_GRANT
+  ADMIN_DEBIT
+  UNLOCK
+  EXPIRY
+  REFUND_REVERSAL
+}
+
+// ───────────────────────────── users & auth ─────────────────────────────
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  /// E.164, e.g. +919876543210. Stored, not verified (mobile OTP is Later).
+  phone         String?
+  role          Role      @default(BUYER)
+  isBlocked     Boolean   @default(false)
+  blockedReason String?
+  lastLoginAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  company                 Company?
+  oauthAccounts           OAuthAccount[]
+  refreshTokens           RefreshToken[]
+  deviceTokens            DeviceToken[]
+  reviews                 Review[]
+  enquiries               Enquiry[]                @relation("EnquiryBuyer")
+  messages                Message[]
+  requirements            Requirement[]
+  quotationsReceived      Quotation[]              @relation("QuotationBuyer")
+  savedItems              SavedItem[]
+  notifications           Notification[]
+  notificationPreferences NotificationPreference[]
+  adminActions            AdminAuditLog[]
+  payments                Payment[]
+
+  @@index([role])
+  @@index([isBlocked])
+  @@index([createdAt])
+}
+
+/// Linked third-party identities (replaces NextAuth `Account`).
+model OAuthAccount {
+  id                String        @id @default(cuid())
+  userId            String
+  provider          OAuthProvider
+  providerAccountId String
+  email             String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+/// One-time sign-in codes. Only an HMAC of the code is stored; never exposed by the API.
+model EmailOtp {
+  id        String    @id @default(cuid())
+  email     String
+  codeHash  String
+  expiresAt DateTime
+  attempts  Int       @default(0)
+  usedAt    DateTime?
+  ip        String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([email, createdAt])
+  @@index([expiresAt])
+}
+
+/// Opaque refresh tokens, hashed, one family per device sign-in, rotated on every use.
+model RefreshToken {
+  id            String         @id @default(cuid())
+  userId        String
+  tokenHash     String         @unique
+  familyId      String
+  deviceName    String?
+  platform      ClientPlatform @default(WEB)
+  userAgent     String?
+  ip            String?
+  expiresAt     DateTime
+  lastUsedAt    DateTime?
+  revokedAt     DateTime?
+  revokedReason String?
+  replacedById  String?        @unique
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  replacedBy RefreshToken? @relation("TokenRotation", fields: [replacedById], references: [id], onDelete: SetNull)
+  replaces   RefreshToken? @relation("TokenRotation")
+
+  @@index([userId])
+  @@index([familyId])
+  @@index([expiresAt])
+}
+
+/// FCM push tokens for the Android app (Later).
+model DeviceToken {
+  id         String         @id @default(cuid())
+  userId     String
+  token      String         @unique
+  platform   ClientPlatform @default(ANDROID)
+  lastSeenAt DateTime       @default(now())
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// ───────────────────────────── catalogue ─────────────────────────────
+
+model Category {
+  id           String   @id @default(cuid())
+  name         String
+  slug         String   @unique
+  description  String?
+  /// SEO intro paragraph shown on /category/[slug].
+  seoIntro     String?
+  image        String?
+  /// lucide-react icon name, e.g. "factory".
+  icon         String?
+  parentId     String?
+  isTrending   Boolean  @default(false)
+  isActive     Boolean  @default(true)
+  sortOrder    Int      @default(0)
+  /// Suggested specification labels for products in this category, e.g. ["Material", "Power"].
+  specTemplate Json     @default("[]")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  parent       Category?     @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children     Category[]    @relation("CategoryTree")
+  products     Product[]
+  requirements Requirement[]
+
+  @@index([parentId, sortOrder])
+  @@index([isTrending])
+  @@index([isActive])
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "Category_name_trgm_idx")
+}
+
+model Company {
+  id              String        @id @default(cuid())
+  ownerId         String        @unique
+  name            String
+  slug            String        @unique
+  logo            String?
+  banner          String?
+  about           String?
+  businessType    BusinessType
+  yearEstablished Int?
+  employeeCount   String?
+  annualTurnover  String?
+  gstNumber       String?
+  panNumber       String?
+  iecCode         String?
+  contactPerson   String?
+  email           String?
+  phone           String?
+  website         String?
+  address         String?
+  city            String
+  state           String
+  country         String        @default("India")
+  pincode         String?
+  isExporter      Boolean       @default(false)
+  exportCountries String[]      @default([])
+  status          CompanyStatus @default(PENDING)
+  /// Why an admin rejected or suspended the company (shown to the seller).
+  statusReason    String?
+  /// When an admin last approved, rejected or suspended the company.
+  reviewedAt      DateTime?
+  isVerified      Boolean       @default(false)
+  gstVerified     Boolean       @default(false)
+  isPremium       Boolean       @default(false)
+  /// Tier of the plan in force (0 free, 1 Silver, 2 Gold, 3 Platinum), kept in sync on every
+  /// plan change. Drives search boost, homepage features and card badges (ADR-0015).
+  planTier        Int           @default(0)
+  /// Name of the paid plan in force, for card badges; null on the free plan.
+  planName        String?
+  verifiedAt      DateTime?
+  /// Percentage of enquiries answered within 24h, recomputed by a worker job (Phase 3).
+  responseRate    Int?
+
+  // White-label site (built in Phase 4, designed now).
+  subdomain        String?    @unique
+  customDomain     String?    @unique
+  domainVerifiedAt DateTime?
+  /// Secret the seller publishes in a TXT record to prove they control customDomain (ADR-0019).
+  domainToken       String?
+  /// When the domain was connected; automatic DNS checks stop 3 days later.
+  domainRequestedAt DateTime?
+  domainCheckedAt   DateTime?
+  /// Plain-language reason the last DNS check failed, shown to the seller.
+  domainError       String?
+  themeId          String?
+  themeVersion     String?
+  themeConfig      Json?
+  siteStatus       SiteStatus @default(DRAFT)
+
+  /// Weighted full-text vector (name A, city/state B, about C), maintained by a trigger.
+  searchVector Unsupported("tsvector")?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  owner       User         @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  products    Product[]
+  enquiries   Enquiry[]
+  quotations  Quotation[]
+  leadUnlocks LeadUnlock[]
+  savedBy     SavedItem[]
+
+  subscriptions      Subscription[]
+  payments           Payment[]
+  invoices           Invoice[]
+  creditTransactions CreditTransaction[]
+  dailyStats         CompanyDailyStat[]
+  productDailyStats  ProductDailyStat[]
+  leadMatches        LeadMatch[]
+
+  @@index([status])
+  @@index([city])
+  @@index([state])
+  @@index([businessType])
+  @@index([isExporter])
+  @@index([isVerified])
+  @@index([isPremium])
+  @@index([planTier])
+  @@index([createdAt])
+  @@index([searchVector], type: Gin)
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "Company_name_trgm_idx")
+}
+
+model Product {
+  id              String                   @id @default(cuid())
+  companyId       String
+  categoryId      String
+  name            String
+  slug            String                   @unique
+  description     String?
+  priceMin        Decimal?                 @db.Decimal(14, 2)
+  priceMax        Decimal?                 @db.Decimal(14, 2)
+  /// Price unit, e.g. "Piece", "Kg", "Metre".
+  priceUnit       String?
+  moq             Int?
+  moqUnit         String?
+  brand           String?
+  isService       Boolean                  @default(false)
+  isFeatured      Boolean                  @default(false)
+  status          ProductStatus            @default(DRAFT)
+  rejectionReason String?
+  views           Int                      @default(0)
+  publishedAt     DateTime?
+  /// Weighted full-text vector (name A, brand B, description C), maintained by a trigger.
+  searchVector    Unsupported("tsvector")?
+  createdAt       DateTime                 @default(now())
+  updatedAt       DateTime                 @updatedAt
+
+  company    Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  category   Category           @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  images     ProductImage[]
+  specs      ProductSpec[]
+  reviews    Review[]
+  enquiries  Enquiry[]
+  savedBy    SavedItem[]
+  dailyStats ProductDailyStat[]
+
+  @@index([companyId])
+  @@index([categoryId])
+  @@index([status, categoryId, createdAt])
+  @@index([status, isFeatured])
+  @@index([status, updatedAt])
+  @@index([priceMin])
+  @@index([createdAt])
+  @@index([searchVector], type: Gin)
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "Product_name_trgm_idx")
+}
+
+model ProductImage {
+  id        String   @id @default(cuid())
+  productId String
+  url       String
+  /// Cloudinary public id; used to build size variants and to delete the asset.
+  publicId  String?
+  alt       String?
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, sortOrder])
+}
+
+model ProductSpec {
+  id        String   @id @default(cuid())
+  productId String
+  label     String
+  value     String
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, sortOrder])
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  productId String
+  userId    String
+  /// 1–5, enforced by the API.
+  rating    Int
+  title     String?
+  comment   String?
+  isHidden  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, userId])
+  @@index([productId, isHidden, createdAt])
+  @@index([isHidden, createdAt])
+  @@index([userId])
+}
+
+// ───────────────────────────── leads ─────────────────────────────
+
+model Enquiry {
+  id            String        @id @default(cuid())
+  companyId     String
+  productId     String?
+  requirementId String?
+  buyerId       String?
+  name          String
+  email         String
+  phone         String?
+  city          String?
+  quantity      String?
+  unit          String?
+  message       String
+  status        EnquiryStatus @default(NEW)
+  source        LeadSource    @default(MARKETPLACE)
+  isRead        Boolean       @default(false)
+  lastMessageAt DateTime      @default(now())
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  company     Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  product     Product?     @relation(fields: [productId], references: [id], onDelete: SetNull)
+  requirement Requirement? @relation(fields: [requirementId], references: [id], onDelete: SetNull)
+  buyer       User?        @relation("EnquiryBuyer", fields: [buyerId], references: [id], onDelete: SetNull)
+  messages    Message[]
+  quotations  Quotation[]
+
+  @@index([companyId, status, lastMessageAt])
+  @@index([companyId, isRead])
+  @@index([productId])
+  @@index([buyerId, lastMessageAt])
+  @@index([requirementId])
+  @@index([email])
+}
+
+model Message {
+  id          String      @id @default(cuid())
+  enquiryId   String
+  senderId    String?
+  kind        MessageKind @default(TEXT)
+  body        String
+  /// Set when kind = QUOTATION.
+  quotationId String?
+  attachments Json        @default("[]")
+  readAt      DateTime?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  enquiry   Enquiry    @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+  sender    User?      @relation(fields: [senderId], references: [id], onDelete: SetNull)
+  quotation Quotation? @relation(fields: [quotationId], references: [id], onDelete: SetNull)
+
+  @@index([enquiryId, createdAt])
+  @@index([enquiryId, readAt])
+  @@index([senderId])
+}
+
+/// A buyer's posted requirement, shown to sellers as a buy lead.
+model Requirement {
+  id           String                   @id @default(cuid())
+  buyerId      String?
+  categoryId   String?
+  title        String
+  description  String?
+  quantity     String?
+  unit         String?
+  budget       Decimal?                 @db.Decimal(14, 2)
+  city         String?
+  state        String?
+  country      String                   @default("India")
+  timeline     String?
+  attachments  Json                     @default("[]")
+  contactName  String
+  contactEmail String
+  contactPhone String?
+  status       RequirementStatus        @default(OPEN)
+  /// Weighted full-text vector (title A, description C), maintained by a trigger.
+  searchVector Unsupported("tsvector")?
+  createdAt    DateTime                 @default(now())
+  updatedAt    DateTime                 @updatedAt
+
+  buyer      User?        @relation(fields: [buyerId], references: [id], onDelete: SetNull)
+  category   Category?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  unlocks    LeadUnlock[]
+  matches    LeadMatch[]
+  quotations Quotation[]
+  enquiries  Enquiry[]
+
+  @@index([status, createdAt])
+  @@index([categoryId, status])
+  @@index([city])
+  @@index([buyerId])
+  @@index([contactEmail])
+  @@index([searchVector], type: Gin)
+}
+
+/// Which seller revealed which buy lead's contact details (credits: Phase 3).
+model LeadUnlock {
+  id            String   @id @default(cuid())
+  requirementId String
+  companyId     String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  requirement Requirement @relation(fields: [requirementId], references: [id], onDelete: Cascade)
+  company     Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([requirementId, companyId])
+  @@index([companyId, createdAt])
+}
+
+model Quotation {
+  id            String          @id @default(cuid())
+  companyId     String
+  buyerId       String?
+  requirementId String?
+  enquiryId     String?
+  /// [{ productId?, name, quantity, unit, unitPrice }]
+  items         Json
+  subtotal      Decimal         @db.Decimal(14, 2)
+  gstPercent    Decimal         @default(18) @db.Decimal(5, 2)
+  total         Decimal         @db.Decimal(14, 2)
+  deliveryDays  Int?
+  validTill     DateTime?
+  terms         String?
+  message       String?
+  status        QuotationStatus @default(SENT)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  company     Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  buyer       User?        @relation("QuotationBuyer", fields: [buyerId], references: [id], onDelete: SetNull)
+  requirement Requirement? @relation(fields: [requirementId], references: [id], onDelete: SetNull)
+  enquiry     Enquiry?     @relation(fields: [enquiryId], references: [id], onDelete: SetNull)
+  messages    Message[]
+
+  @@index([companyId, createdAt])
+  @@index([buyerId, createdAt])
+  @@index([requirementId])
+  @@index([enquiryId])
+}
+
+model SavedItem {
+  id        String   @id @default(cuid())
+  userId    String
+  productId String?
+  companyId String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product? @relation(fields: [productId], references: [id], onDelete: Cascade)
+  company Company? @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+  @@unique([userId, companyId])
+  @@index([productId])
+  @@index([companyId])
+}
+
+// ───────────────────────────── CMS ─────────────────────────────
+
+model Banner {
+  id          String   @id @default(cuid())
+  title       String
+  subtitle    String?
+  image       String
+  mobileImage String?
+  ctaLabel    String?
+  ctaHref     String?
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([isActive, sortOrder])
+}
+
+/// "Our premium brands" logo strip.
+model Brand {
+  id        String   @id @default(cuid())
+  name      String
+  logo      String
+  href      String?
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([isActive, sortOrder])
+}
+
+model Testimonial {
+  id        String          @id @default(cuid())
+  name      String
+  company   String?
+  role      TestimonialRole
+  quote     String
+  avatar    String?
+  isActive  Boolean         @default(true)
+  sortOrder Int             @default(0)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  @@index([isActive, sortOrder])
+}
+
+/// Homepage trust stats ("10L+ Products"), admin-set.
+model SiteStat {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  label     String
+  value     String
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([isActive, sortOrder])
+}
+
+/// Static pages: about, contact, terms, privacy, grievance.
+model CmsPage {
+  id              String   @id @default(cuid())
+  slug            String   @unique
+  title           String
+  /// Markdown. Rendered and sanitised by the web app.
+  body            String
+  metaDescription String?
+  isPublished     Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+/// Help-centre questions shown on /help, grouped by audience.
+model FaqItem {
+  id        String      @id @default(cuid())
+  audience  FaqAudience @default(GENERAL)
+  question  String
+  /// Markdown subset, like CmsPage.body.
+  answer    String
+  isActive  Boolean     @default(true)
+  sortOrder Int         @default(0)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@index([isActive, audience, sortOrder])
+}
+
+// ───────────────────────────── admin ─────────────────────────────
+
+/// Append-only record of every admin change (who did what to which record, and why).
+model AdminAuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  /// Stable action name, e.g. "company.approve", "user.block".
+  action     String
+  entityType String
+  entityId   String
+  /// Human-readable line for the activity feed, e.g. "Approved Kerala Spice Traders".
+  summary    String
+  /// Extra context (reason, previous values).
+  metadata   Json     @default("{}")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+  @@index([actorId])
+}
+
+// ───────────────────────────── billing (Phase 3, ADR-0014) ─────────────────────────────
+// Money is integer paise (100 paise = 1 rupee). Prices exclude GST.
+
+/// Membership plan. The "free" plan applies when a company has no active subscription.
+model Plan {
+  id             String   @id @default(cuid())
+  /// Stable identifier used by clients and the API, e.g. "gold".
+  code           String   @unique
+  name           String
+  description    String?
+  /// Price for one term, excluding GST.
+  pricePaise     Int
+  durationDays   Int      @default(365)
+  productLimit   Int
+  /// Lead credits granted when a term is bought; they expire when the term ends.
+  creditsPerTerm Int      @default(0)
+  /// Products the seller may feature on the homepage at once.
+  featuredSlots  Int      @default(0)
+  /// Visibility tier: 0 none, 1 Silver, 2 Gold (homepage features, search boost), 3 Platinum
+  /// (also the Premium Brands strip). Also the badge colour on cards.
+  tier           Int      @default(0)
+  premiumBadge   Boolean  @default(false)
+  /// Marketing bullet points for /pricing.
+  features       String[] @default([])
+  isActive       Boolean  @default(true)
+  sortOrder      Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  subscriptions Subscription[]
+  payments      Payment[]
+
+  @@index([isActive, sortOrder])
+}
+
+/// One-time pack of lead credits (never expire).
+model CreditPack {
+  id         String   @id @default(cuid())
+  code       String   @unique
+  name       String
+  credits    Int
+  pricePaise Int
+  isActive   Boolean  @default(true)
+  sortOrder  Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  payments Payment[]
+
+  @@index([isActive, sortOrder])
+}
+
+model Subscription {
+  id            String             @id @default(cuid())
+  companyId     String
+  planId        String
+  /// The payment that bought this term (null for seed data and admin grants).
+  paymentId     String?            @unique
+  status        SubscriptionStatus
+  startsAt      DateTime
+  endsAt        DateTime
+  /// When it actually stopped (expiry, upgrade or refund).
+  endedAt       DateTime?
+  /// Expiry reminders already sent, in days before the end (15, 7, 1).
+  remindersSent Int[]              @default([])
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  company Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  plan    Plan     @relation(fields: [planId], references: [id], onDelete: Restrict)
+  payment Payment? @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, status, endsAt])
+  @@index([status, endsAt])
+  @@index([status, startsAt])
+  @@index([planId])
+}
+
+/// A Razorpay order and what became of it. Fulfilled exactly once (status CREATED to PAID).
+model Payment {
+  id                 String        @id @default(cuid())
+  companyId          String
+  /// Who paid (the seller account).
+  userId             String?
+  kind               PaymentKind
+  planId             String?
+  creditPackId       String?
+  status             PaymentStatus @default(CREATED)
+  description        String
+  /// List price of the plan or pack, excluding GST.
+  listPricePaise     Int
+  /// Credit for unused days of the plan being upgraded (subtracted from the list price).
+  adjustmentPaise    Int           @default(0)
+  /// Taxable value = list price - adjustment.
+  taxablePaise       Int
+  gstPaise           Int
+  /// What the buyer pays (taxable + GST).
+  amountPaise        Int
+  currency           String        @default("INR")
+  razorpayOrderId    String        @unique
+  razorpayPaymentId  String?       @unique
+  /// Payment method reported by Razorpay (card, upi, netbanking, wallet...).
+  method             String?
+  /// Snapshot at order time: plan or pack terms, term dates, buyer details.
+  details            Json          @default("{}")
+  checkoutReturnedAt DateTime?
+  paidAt             DateTime?
+  failedAt           DateTime?
+  failureReason      String?
+  refundedPaise      Int           @default(0)
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  company      Company       @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  user         User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  plan         Plan?         @relation(fields: [planId], references: [id], onDelete: Restrict)
+  creditPack   CreditPack?   @relation(fields: [creditPackId], references: [id], onDelete: Restrict)
+  subscription Subscription?
+  invoices     Invoice[]
+  refunds      Refund[]
+
+  @@index([companyId, createdAt])
+  @@index([status, createdAt])
+  @@index([userId])
+  @@index([planId])
+  @@index([creditPackId])
+}
+
+model Refund {
+  id               String       @id @default(cuid())
+  paymentId        String
+  razorpayRefundId String?      @unique
+  amountPaise      Int
+  status           RefundStatus @default(PENDING)
+  reason           String
+  /// Full refunds revoke what was bought (the plan term or the unspent pack credits).
+  revokes          Boolean      @default(false)
+  createdById      String?
+  processedAt      DateTime?
+  failureReason    String?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  payment    Payment  @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  creditNote Invoice?
+
+  @@index([paymentId])
+  @@index([status])
+}
+
+/// Every webhook delivery we accepted, by Razorpay's event id: a redelivery is a no-op.
+model PaymentEvent {
+  id          String    @id @default(cuid())
+  provider    String    @default("razorpay")
+  eventId     String    @unique
+  type        String
+  paymentId   String?
+  processedAt DateTime?
+  error       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([paymentId])
+  @@index([type, createdAt])
+}
+
+/// GST tax invoice or credit note: an immutable snapshot of the parties, lines and totals.
+model Invoice {
+  id                String      @id @default(cuid())
+  /// "DM/2026-27/00042" (invoices) or "CN/2026-27/00003" (credit notes), gap-free per year.
+  number            String      @unique
+  type              InvoiceType
+  companyId         String
+  paymentId         String
+  /// Set on credit notes.
+  refundId          String?     @unique
+  originalInvoiceId String?
+  /// Indian financial year, e.g. "2026-27".
+  financialYear     String
+  issuedAt          DateTime
+  issuer            Json
+  buyer             Json
+  lines             Json
+  /// Upgrade credit printed as a "less" line (positive number).
+  adjustmentPaise   Int         @default(0)
+  adjustmentLabel   String?
+  taxablePaise      Int
+  cgstPaise         Int
+  sgstPaise         Int
+  igstPaise         Int
+  totalPaise        Int
+  /// e.g. "29-Karnataka".
+  placeOfSupply     String
+  emailedAt         DateTime?
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  company         Company   @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  payment         Payment   @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  refund          Refund?   @relation(fields: [refundId], references: [id], onDelete: Restrict)
+  originalInvoice Invoice?  @relation("CreditNotes", fields: [originalInvoiceId], references: [id], onDelete: Restrict)
+  creditNotes     Invoice[] @relation("CreditNotes")
+
+  @@index([companyId, issuedAt])
+  @@index([paymentId])
+  @@index([originalInvoiceId])
+}
+
+/// Next number per document type and financial year; id like "INVOICE:2026-27".
+model InvoiceSequence {
+  id        String   @id
+  next      Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Lead-credit ledger. Grants (amount > 0) are lots with `remaining` and an optional expiry;
+/// spends, expiries and reversals (amount < 0) point at the lot they drew from.
+/// Balance = sum of `remaining` over unexpired lots.
+model CreditTransaction {
+  id             String       @id @default(cuid())
+  companyId      String
+  amount         Int
+  reason         CreditReason
+  /// Grants only: credits still available in this lot.
+  remaining      Int          @default(0)
+  /// Grants only: null = never expires (packs, admin grants).
+  expiresAt      DateTime?
+  /// Debits only: the lot this came out of.
+  lotId          String?
+  paymentId      String?
+  subscriptionId String?
+  /// Plan credits arrive monthly: 1..12 per term; 0 = the whole term granted up front (legacy).
+  instalment     Int?
+  requirementId  String?
+  note           String?
+  createdById    String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  company Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  lot     CreditTransaction?  @relation("CreditLot", fields: [lotId], references: [id], onDelete: Restrict)
+  debits  CreditTransaction[] @relation("CreditLot")
+
+  @@unique([subscriptionId, instalment])
+  @@index([companyId, createdAt])
+  @@index([companyId, remaining, expiresAt])
+  @@index([paymentId])
+  @@index([subscriptionId])
+  @@index([lotId])
+}
+
+// ───────────────────────────── analytics and lead matching (ADR-0016) ─────────────────────────────
+
+/// Seller analytics: one row per company per day (India time), incremented as events happen.
+model CompanyDailyStat {
+  id             String   @id @default(cuid())
+  companyId      String
+  /// The IST calendar day.
+  day            DateTime @db.Date
+  productViews   Int      @default(0)
+  profileViews   Int      @default(0)
+  contactReveals Int      @default(0)
+  enquiries      Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, day])
+  @@index([day])
+}
+
+/// Per-product daily views and enquiries, for "top products".
+model ProductDailyStat {
+  id        String   @id @default(cuid())
+  productId String
+  companyId String
+  day       DateTime @db.Date
+  views     Int      @default(0)
+  enquiries Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, day])
+  @@index([companyId, day])
+}
+
+/// A buy lead matched to a seller when it went live: ranked once, notified once.
+model LeadMatch {
+  id            String       @id @default(cuid())
+  requirementId String
+  companyId     String
+  /// 1 = best match (plan tier, then same city, then response rate).
+  rank          Int
+  cityMatch     Boolean      @default(false)
+  channel       MatchChannel
+  /// When the email or digest went out; null = still waiting for the digest.
+  notifiedAt    DateTime?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  requirement Requirement @relation(fields: [requirementId], references: [id], onDelete: Cascade)
+  company     Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([requirementId, companyId])
+  @@index([companyId, channel, notifiedAt])
+  @@index([companyId, createdAt])
+}
+
+// ───────────────────────────── notifications ─────────────────────────────
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  type      NotificationType
+  title     String
+  body      String?
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+}
+
+model NotificationPreference {
+  id        String           @id @default(cuid())
+  userId    String
+  type      NotificationType
+  email     Boolean          @default(true)
+  inApp     Boolean          @default(true)
+  push      Boolean          @default(true)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, type])
+}

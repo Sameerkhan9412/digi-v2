@@ -1,0 +1,29 @@
+import type { MetadataRoute } from 'next';
+import { getServerEnv } from '@/lib/env';
+import { absoluteUrl } from '@/lib/seo';
+
+export default function robots(): MetadataRoute.Robots {
+  const production = getServerEnv().APP_ENV === 'production';
+  return {
+    // Staging and development are never indexed.
+    rules: production
+      ? [
+          {
+            userAgent: '*',
+            allow: '/',
+            disallow: [
+              '/api/',
+              '/login',
+              '/account/',
+              '/buyer/',
+              '/seller/',
+              '/admin/',
+              '/messages',
+              '/search',
+            ],
+          },
+        ]
+      : [{ userAgent: '*', disallow: '/' }],
+    sitemap: absoluteUrl('/sitemap.xml'),
+  };
+}

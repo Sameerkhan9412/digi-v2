@@ -1,0 +1,19 @@
+@import 'tailwindcss';
+@import '@digimart/ui/theme.css';
+
+/* Let Tailwind find class names used inside the shared component library. */
+@source '../../../../packages/ui/src';
+
+@theme {
+  /* Premium-brands logo strip; paused on hover and disabled under reduced motion. */
+  --animate-marquee: marquee 40s linear infinite;
+
+  @keyframes marquee {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-50%);
+    }
+  }
+}

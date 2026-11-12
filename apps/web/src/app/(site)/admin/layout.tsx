@@ -1,0 +1,54 @@
+import {
+  Building2,
+  ClipboardList,
+  CreditCard,
+  Crown,
+  FileText,
+  FolderTree,
+  HelpCircle,
+  History,
+  LayoutDashboard,
+  LayoutTemplate,
+  Package,
+  Star,
+  Users,
+} from 'lucide-react';
+import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
+import { DashboardNav, type DashboardNavItem } from '@/components/dashboard/dashboard-nav';
+
+export const metadata: Metadata = {
+  title: { template: '%s · Admin', default: 'Admin' },
+  robots: { index: false, follow: false },
+};
+
+const NAV: DashboardNavItem[] = [
+  { href: '/admin', label: 'Dashboard', icon: <LayoutDashboard />, exact: true },
+  { href: '/admin/sellers', label: 'Sellers', icon: <Building2 /> },
+  { href: '/admin/products', label: 'Products', icon: <Package /> },
+  { href: '/admin/buy-leads', label: 'Buy leads', icon: <ClipboardList /> },
+  { href: '/admin/reviews', label: 'Reviews', icon: <Star /> },
+  { href: '/admin/categories', label: 'Categories', icon: <FolderTree /> },
+  { href: '/admin/homepage', label: 'Homepage', icon: <LayoutTemplate /> },
+  { href: '/admin/pages', label: 'Pages', icon: <FileText /> },
+  { href: '/admin/faqs', label: 'Help FAQs', icon: <HelpCircle /> },
+  { href: '/admin/payments', label: 'Payments', icon: <CreditCard /> },
+  { href: '/admin/plans', label: 'Plans & packs', icon: <Crown /> },
+  { href: '/admin/users', label: 'Users', icon: <Users /> },
+  { href: '/admin/activity', label: 'Activity log', icon: <History /> },
+];
+
+/**
+ * Admin panel shell. Middleware sends non-admins away; the API re-checks the ADMIN role
+ * against the database on every call (ADR-0012).
+ */
+export default function AdminLayout({ children }: { children: ReactNode }) {
+  return (
+    <div className="mx-auto grid max-w-7xl gap-6 px-4 py-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:px-6">
+      <aside className="lg:sticky lg:top-40 lg:self-start">
+        <DashboardNav title="Admin Panel" items={NAV} />
+      </aside>
+      <div className="min-w-0">{children}</div>
+    </div>
+  );
+}

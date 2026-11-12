@@ -1,0 +1,27 @@
+# Architecture Decision Records
+
+Each major decision gets a short, numbered record. Records are immutable once accepted: to change a decision, add a new ADR that supersedes the old one and update the old one's status.
+
+| #                                               | Title                                                                        | Status   |
+| ----------------------------------------------- | ---------------------------------------------------------------------------- | -------- |
+| [0001](0001-record-architecture-decisions.md)   | Record architecture decisions                                                | Accepted |
+| [0002](0002-system-architecture.md)             | System architecture: API-first modular monolith                              | Accepted |
+| [0003](0003-monorepo-and-tooling.md)            | Monorepo layout and tooling                                                  | Accepted |
+| [0004](0004-authentication-and-tokens.md)       | Authentication and token design                                              | Accepted |
+| [0005](0005-hosting-and-environments.md)        | Hosting, environments and delivery                                           | Accepted |
+| [0006](0006-design-tokens-and-contrast.md)      | Design tokens and WCAG contrast adjustments                                  | Accepted |
+| [0007](0007-zod-schemas-as-api-contract.md)     | Zod schemas are the single source of the API contract                        | Accepted |
+| [0008](0008-search-and-pagination.md)           | Search and pagination                                                        | Accepted |
+| [0009](0009-leads-messaging-notifications.md)   | Leads, quotations, messaging, notifications and media                        | Accepted |
+| [0010](0010-seller-workspace.md)                | Seller workspace (onboarding, own catalogue) and saved items                 | Accepted |
+| [0011](0011-web-client-data.md)                 | Client-side data in the web app (BFF proxy + TanStack Query)                 | Accepted |
+| [0012](0012-admin-back-office.md)               | Admin back office (moderation, CMS, users)                                   | Accepted |
+| [0013](0013-staging-on-a-vps.md)                | Staging on one VPS: Compose, Caddy, CD, backups, Sentry                      | Accepted |
+| [0014](0014-payments-plans-credits.md)          | Payments, plans, lead credits and GST invoices                               | Accepted |
+| [0015](0015-plan-visibility-monthly-credits.md) | Plan visibility (tiers, featuring, search boost, badges) and monthly credits | Accepted |
+| [0016](0016-seller-analytics-lead-matching.md)  | Seller analytics and lead matching                                           | Accepted |
+| [0017](0017-seller-site-engine.md)              | Seller site engine (white-label websites)                                    | Accepted |
+| [0018](0018-seller-site-editor.md)              | Seller site editor ("My Website")                                            | Accepted |
+| [0019](0019-custom-domains-and-tls.md)          | Custom domains and on-demand TLS                                             | Accepted |
+
+Template: copy `0001`, keep the headings (Context, Decision, Consequences).

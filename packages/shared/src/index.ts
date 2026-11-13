@@ -10,3 +10,4 @@ export * from './analytics';
 export * from './domains';
 export * from './sites';
 export * from './realtime';
+export * from './currency';

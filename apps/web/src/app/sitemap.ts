@@ -1,4 +1,6 @@
 import type { MetadataRoute } from 'next';
+import { slugify } from '@digimart/shared';
+import { TOP_CITIES } from '@/components/layout/site-nav';
 import { getCategoryTree } from '@/lib/api';
 import { absoluteUrl } from '@/lib/seo';
 
@@ -18,6 +20,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     '/buy-leads',
     '/post-requirement',
     '/sell',
+    '/exporters',
+    '/careers',
     '/help',
     '/pricing',
     '/about',
@@ -39,5 +43,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: 'daily' as const,
       priority: 0.8,
     }));
-  return [...statics, ...categories];
+  // City landing pages for top-level categories only, to keep the sitemap a sensible size.
+  const cityPages = tree.flatMap((top) =>
+    TOP_CITIES.map((city) => ({
+      url: absoluteUrl(`/${slugify(city)}/${top.slug}`),
+      lastModified: now,
+      changeFrequency: 'weekly' as const,
+      priority: 0.6,
+    })),
+  );
+  return [...statics, ...categories, ...cityPages];
 }

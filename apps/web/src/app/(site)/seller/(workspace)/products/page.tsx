@@ -11,7 +11,7 @@ import {
   Th,
   THead,
 } from '@digimart/ui';
-import { Package, Plus, Search } from 'lucide-react';
+import { Package, Plus, Search, Upload } from 'lucide-react';
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -63,10 +63,16 @@ export default async function SellerProductsPage({ searchParams }: Props) {
             {status ? ' in this view' : ''}
           </p>
         </div>
-        <Link href="/seller/products/new" className={buttonClasses({ variant: 'accent' })}>
-          <Plus aria-hidden="true" className="size-4" />
-          Add product
-        </Link>
+        <div className="flex flex-wrap gap-3">
+          <Link href="/seller/products/import" className={buttonClasses({ variant: 'neutral' })}>
+            <Upload aria-hidden="true" className="size-4" />
+            Bulk upload
+          </Link>
+          <Link href="/seller/products/new" className={buttonClasses({ variant: 'accent' })}>
+            <Plus aria-hidden="true" className="size-4" />
+            Add product
+          </Link>
+        </div>
       </div>
 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">

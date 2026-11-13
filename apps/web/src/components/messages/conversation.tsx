@@ -1,15 +1,32 @@
 'use client';
 
-import { sendMessageSchema } from '@digimart/shared';
+import {
+  addMessage,
+  markMineRead,
+  REALTIME,
+  REALTIME_EVENTS,
+  type ReadEvent,
+  sendMessageSchema,
+  type MessageEvent,
+  type TypingEvent,
+} from '@digimart/shared';
 import { Avatar, Button, buttonClasses, cn } from '@digimart/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, FileSpreadsheet, FileText, Send } from 'lucide-react';
 import Link from 'next/link';
-import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import {
+  type FormEvent,
+  type KeyboardEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { StatusBadge } from '@/components/dashboard/status-badge';
 import type { Message, Thread } from '@/lib/account';
 import { clientApi, errorMessage, unwrap } from '@/lib/client-api';
 import { queryKeys } from '@/lib/queries';
+import { useRealtime, useRealtimeEvent } from '@/lib/realtime/realtime';
 
 const time = new Intl.DateTimeFormat('en-IN', {
   day: 'numeric',
@@ -104,14 +121,19 @@ function Bubble({
 }
 
 /**
- * One conversation. Polls every 15 seconds (real-time sockets arrive in Phase 5); opening it
- * marks the other side's messages as read, so the unread badges are refreshed too.
+ * One conversation. New messages, typing and read receipts arrive live over the socket
+ * (ADR-0021); when it is not connected the thread polls every 15 seconds instead. Opening a
+ * thread marks the other side's messages as read, so the unread badges are refreshed too.
  */
 export function Conversation({ thread, initial }: { thread: Thread; initial: Message[] }) {
   const client = useQueryClient();
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
+  const realtime = useRealtime();
+  const [typingName, setTypingName] = useState<string | null>(null);
+  const typingTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const lastTypingSent = useRef(0);
 
   const messages = useQuery({
     queryKey: queryKeys.messages(thread.id),
@@ -122,7 +144,7 @@ export function Conversation({ thread, initial }: { thread: Thread; initial: Mes
         }),
       ),
     initialData: initial,
-    refetchInterval: 15_000,
+    refetchInterval: realtime.connected ? 60_000 : 15_000,
   });
   useEffect(() => {
     client.setQueryData(queryKeys.messages(thread.id), initial);
@@ -141,6 +163,59 @@ export function Conversation({ thread, initial }: { thread: Thread; initial: Mes
     void client.invalidateQueries({ queryKey: queryKeys.threads, exact: true });
   }, [client, lastId]);
 
+  const markRead = useCallback(() => {
+    if (document.visibilityState === 'visible') {
+      realtime.emit(REALTIME_EVENTS.READ, { threadId: thread.id });
+    }
+  }, [realtime, thread.id]);
+
+  useRealtimeEvent<MessageEvent>(REALTIME_EVENTS.MESSAGE, (event) => {
+    if (event.threadId !== thread.id) return;
+    client.setQueryData<Message[]>(queryKeys.messages(thread.id), (current = []) =>
+      addMessage(current, event.message),
+    );
+    if (!event.message.mine) {
+      setTypingName(null);
+      markRead();
+    }
+  });
+  useRealtimeEvent<ReadEvent>(REALTIME_EVENTS.READ, (event) => {
+    if (event.threadId !== thread.id) return;
+    client.setQueryData<Message[]>(queryKeys.messages(thread.id), (current = []) =>
+      markMineRead(current, event.at),
+    );
+  });
+  useRealtimeEvent<TypingEvent>(REALTIME_EVENTS.TYPING, (event) => {
+    if (event.threadId !== thread.id) return;
+    clearTimeout(typingTimer.current);
+    setTypingName(event.typing ? event.name : null);
+    // A lost "stopped typing" must not leave the hint stuck.
+    if (event.typing) {
+      typingTimer.current = setTimeout(() => setTypingName(null), REALTIME.TYPING_TIMEOUT_MS);
+    }
+  });
+  useEffect(() => () => clearTimeout(typingTimer.current), []);
+
+  // Coming back to the tab while a thread is open counts as reading it.
+  useEffect(() => {
+    markRead();
+    document.addEventListener('visibilitychange', markRead);
+    return () => document.removeEventListener('visibilitychange', markRead);
+  }, [markRead]);
+
+  function onDraftChange(value: string) {
+    setDraft(value);
+    const now = Date.now();
+    if (value && now - lastTypingSent.current > REALTIME.TYPING_SEND_INTERVAL_MS) {
+      lastTypingSent.current = now;
+      realtime.emit(REALTIME_EVENTS.TYPING, { threadId: thread.id, typing: true });
+    }
+    if (!value && lastTypingSent.current) {
+      lastTypingSent.current = 0;
+      realtime.emit(REALTIME_EVENTS.TYPING, { threadId: thread.id, typing: false });
+    }
+  }
+
   const send = useMutation({
     mutationFn: (body: string) =>
       unwrap(
@@ -150,11 +225,10 @@ export function Conversation({ thread, initial }: { thread: Thread; initial: Mes
         }),
       ),
     onSuccess: (message) => {
-      setDraft('');
-      client.setQueryData<Message[]>(queryKeys.messages(thread.id), (current = []) => [
-        message,
-        ...current.filter((m) => m.id !== message.id),
-      ]);
+      onDraftChange('');
+      client.setQueryData<Message[]>(queryKeys.messages(thread.id), (current = []) =>
+        addMessage(current, message),
+      );
       void client.invalidateQueries({ queryKey: queryKeys.threads, exact: true });
     },
     onError: (cause) => setError(errorMessage(cause)),
@@ -207,6 +281,9 @@ export function Conversation({ thread, initial }: { thread: Thread; initial: Mes
         </ol>
         <div ref={bottom} />
       </div>
+      <p aria-live="polite" className="h-5 px-4 text-xs text-teal">
+        {typingName ? `${typingName} is typing…` : ''}
+      </p>
 
       <form onSubmit={submit} className="flex flex-col gap-2 border-t border-shadow-dark p-3">
         <label htmlFor="reply" className="sr-only">
@@ -216,7 +293,7 @@ export function Conversation({ thread, initial }: { thread: Thread; initial: Mes
           <textarea
             id="reply"
             value={draft}
-            onChange={(event) => setDraft(event.target.value)}
+            onChange={(event) => onDraftChange(event.target.value)}
             onKeyDown={onKeyDown}
             rows={2}
             maxLength={4000}

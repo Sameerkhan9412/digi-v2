@@ -24,7 +24,7 @@ COPY --from=pruner /repo/apps/api/prisma/schema.prisma /repo/apps/worker/prisma/
 RUN turbo run build --filter=@digimart/worker
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm --filter @digimart/worker deploy --prod --legacy /out
-RUN mkdir -p /out/prisma && cp /repo/apps/worker/prisma/schema.prisma /out/prisma/schema.prisma 
+RUN mkdir -p /out/prisma && cp /repo/apps/worker/prisma/schema.prisma /out/prisma/schema.prisma \
  && cd /out && node_modules/.bin/prisma generate --schema prisma/schema.prisma
 
 FROM ${NODE_IMAGE} AS runner

@@ -405,6 +405,19 @@ Checks:
 - A seller's domain stays "Waiting for DNS" after a day: confirm the TXT record with `dig TXT _digimart-verify.<domain>`, and that a Cloudflare record is set to "DNS only".
 - Let's Encrypt allows 50 new certificates per registered domain per week. Move subdomains to a wildcard certificate (DNS challenge) if that is ever reached.
 
+## 5b. Search (Meilisearch)
+
+Staging searches PostgreSQL until Meilisearch is switched on (design: [ADR-0020](../adr/0020-meilisearch-search.md)).
+
+1. **Turn it on.** Add a GitHub environment secret `MEILI_MASTER_KEY` (`openssl rand -hex 32`) and redeploy. The deploy starts the `meilisearch` container and points the API and worker at it.
+2. **Fill the index.** The worker creates the indexes and fills them from the database within a few minutes of starting. To rebuild everything at any time: `/opt/digimart/bin/dc exec worker node dist/search/reindex.cli.js`, then watch `docker compose logs -f worker` for "Search index rebuilt".
+3. **Optional: a search-only key for the API.** By default the API uses the master key. To limit it to searching, create a key and store it as the secret `MEILI_SEARCH_KEY`:
+   `/opt/digimart/bin/dc exec meilisearch wget -qO- --header "Authorization: Bearer $MEILI_MASTER_KEY" --header "Content-Type: application/json" --post-data '{"description":"api search","actions":["search"],"indexes":["*"],"expiresAt":null}' http://localhost:7700/keys`
+   Copy the `key` value from the answer.
+4. **Switch it off.** Remove the `MEILI_MASTER_KEY` secret and redeploy. The API goes back to PostgreSQL; nothing else changes.
+
+Checks: `curl http://localhost:7700/health` inside the container returns `available`; a search for a misspelt product name (for example "sarre") still finds sarees. If the API log shows "Meilisearch failed, using PostgreSQL", search keeps working from the database while you investigate.
+
 ## 5. Troubleshooting
 
 | Symptom                                            | Likely cause and fix                                                                                                                                                                                                                               |

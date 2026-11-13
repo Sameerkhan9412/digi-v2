@@ -159,7 +159,7 @@ After `pnpm db:seed`, open these locally (browsers resolve `*.localhost` to your
 
 ## Deploying
 
-Staging (one Ubuntu VPS, Docker Compose and Caddy for HTTPS) deploys automatically on every merge to `develop`: tests, images pushed to GitHub Container Registry, a safety backup, `prisma migrate deploy`, health-checked restart and smoke tests. First-time server setup, GitHub secrets, rollback and restore are in [`docs/runbooks/deploy.md`](docs/runbooks/deploy.md). Design: [ADR-0013](docs/adr/0013-staging-on-a-vps.md).
+Staging (one Ubuntu VPS, Docker Compose and Caddy for HTTPS) deploys automatically on every merge to `develop`: tests, images pushed to GitHub Container Registry, a safety backup, `prisma migrate deploy`, health-checked restart and smoke tests. First-time server setup, GitHub secrets, rollback and restore are in [`docs/runbooks/deploy.md`](docs/runbooks/deploy.md). Design: [ADR-0013](docs/adr/0013-staging-on-a-vps.md). After a release that adds features, walk through [`docs/runbooks/staging-verification.md`](docs/runbooks/staging-verification.md).
 
 Errors go to Sentry when `SENTRY_DSN` is set (off by default locally). Logs are structured JSON (pino) with a `requestId` that also appears in API error responses and Sentry events.
 

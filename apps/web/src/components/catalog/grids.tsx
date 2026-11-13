@@ -8,6 +8,7 @@ import {
 import { CalendarClock, MapPin, Package } from 'lucide-react';
 import Link from 'next/link';
 import type { BuyLeadCard, CompanyCard, ProductCard } from '@/lib/catalog';
+import { getConvertedPrice } from '@/lib/currency';
 import {
   budgetText,
   enquireHref,
@@ -18,13 +19,15 @@ import {
   yearsSince,
 } from '@/lib/format';
 
-export function ProductTileFor({
+export async function ProductTileFor({
   product,
   priority = false,
 }: {
   product: ProductCard;
   priority?: boolean;
 }) {
+  // In another display currency the tile shows the indicative conversion (ADR-0023).
+  const converted = (await getConvertedPrice()).of(product);
   return (
     <ProductTile
       linkComponent={Link}
@@ -32,7 +35,7 @@ export function ProductTileFor({
       name={product.name}
       imageUrl={product.image?.card}
       imageAlt={product.image?.alt ?? product.name}
-      price={priceText(product)}
+      price={converted ? `≈ ${converted}` : priceText(product)}
       moq={moqText(product)}
       companyName={product.company.name}
       location={locationText(product.company)}

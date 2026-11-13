@@ -23,5 +23,9 @@ Each major decision gets a short, numbered record. Records are immutable once ac
 | [0017](0017-seller-site-engine.md)              | Seller site engine (white-label websites)                                    | Accepted |
 | [0018](0018-seller-site-editor.md)              | Seller site editor ("My Website")                                            | Accepted |
 | [0019](0019-custom-domains-and-tls.md)          | Custom domains and on-demand TLS                                             | Accepted |
+| [0020](0020-meilisearch-search.md)              | Meilisearch for search, with PostgreSQL as the fallback                      | Accepted |
+| [0021](0021-live-chat.md)                       | Live chat over Socket.io                                                     | Accepted |
+| [0022](0022-bulk-product-upload.md)             | Bulk product upload from CSV and Excel                                       | Accepted |
+| [0023](0023-language-currency-pwa.md)           | Hindi and English, display currencies and an installable app                 | Accepted |
 
 Template: copy `0001`, keep the headings (Context, Decision, Consequences).

@@ -1,45 +1,45 @@
 /** Navigation shared by the navbar, mobile drawer, bottom bar and footer. */
 
 export const SEARCH_TYPES = [
-  { value: 'products', label: 'Products/Services' },
-  { value: 'companies', label: 'Companies' },
-  { value: 'buy-leads', label: 'Buy Leads' },
+  { value: 'products', label: 'Products/Services', labelKey: 'searchProducts' },
+  { value: 'companies', label: 'Companies', labelKey: 'searchCompanies' },
+  { value: 'buy-leads', label: 'Buy Leads', labelKey: 'searchBuyLeads' },
 ] as const;
 
 export type SearchType = (typeof SEARCH_TYPES)[number]['value'];
 
 export const FOOTER_COLUMNS = [
   {
-    title: 'About',
+    title: 'about',
     links: [
-      { label: 'About Us', href: '/about' },
-      { label: 'Careers', href: '/careers' },
-      { label: 'Contact', href: '/contact' },
+      { label: 'aboutUs', href: '/about' },
+      { label: 'careers', href: '/careers' },
+      { label: 'contact', href: '/contact' },
     ],
   },
   {
-    title: 'For Buyers',
+    title: 'forBuyers',
     links: [
-      { label: 'Post Requirement', href: '/post-requirement' },
-      { label: 'Browse Categories', href: '/categories' },
-      { label: 'Buy Leads', href: '/buy-leads' },
+      { label: 'postRequirement', href: '/post-requirement' },
+      { label: 'browseCategories', href: '/categories' },
+      { label: 'buyLeads', href: '/buy-leads' },
     ],
   },
   {
-    title: 'For Sellers',
+    title: 'forSellers',
     links: [
-      { label: 'Sell on Digimart 360', href: '/sell' },
-      { label: 'Membership Plans', href: '/pricing' },
-      { label: 'Seller Help', href: '/help#sellers' },
+      { label: 'sellOn', href: '/sell' },
+      { label: 'plans', href: '/pricing' },
+      { label: 'sellerHelp', href: '/help#sellers' },
     ],
   },
   {
-    title: 'Help',
+    title: 'help',
     links: [
-      { label: 'FAQ', href: '/help' },
-      { label: 'Terms of Use', href: '/terms' },
-      { label: 'Privacy Policy', href: '/privacy' },
-      { label: 'Grievance Officer', href: '/grievance' },
+      { label: 'faq', href: '/help' },
+      { label: 'terms', href: '/terms' },
+      { label: 'privacy', href: '/privacy' },
+      { label: 'grievance', href: '/grievance' },
     ],
   },
 ] as const;

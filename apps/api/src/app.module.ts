@@ -17,6 +17,7 @@ import { LeadsModule } from './leads/leads.module';
 import { MediaModule } from './media/media.module';
 import { MessagingModule } from './messaging/messaging.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { RealtimeModule } from './realtime/realtime.module';
 import { QuotationsModule } from './quotations/quotations.module';
 import { SearchModule } from './search/search.module';
 import { SellerModule } from './seller/seller.module';
@@ -85,6 +86,7 @@ const PROBE_PATHS = new Set(['/health', '/ready']);
     CompaniesModule,
     NotificationsModule,
     MediaModule,
+    RealtimeModule,
     MessagingModule,
     LeadsModule,
     QuotationsModule,

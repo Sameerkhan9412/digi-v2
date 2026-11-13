@@ -189,13 +189,15 @@ export class EnquiriesService {
         },
         select: { id: true, createdAt: true },
       });
-      await this.messaging.post(tx, created.id, {
+      const first = await this.messaging.post(tx, created.id, {
         senderId: user?.id ?? null,
         body: input.message,
         at: created.createdAt,
       });
-      return created;
+      return { ...created, firstMessageId: first.id };
     });
+    // Live: the seller's open inbox shows the enquiry as it arrives (ADR-0021).
+    void this.messaging.announce(enquiry.id, enquiry.firstMessageId);
 
     await this.analytics.track('enquiry', { companyId: company.id, productId: target?.id ?? null });
 
@@ -457,6 +459,7 @@ export class EnquiriesService {
           })
         : null;
       const body = `${buyer.name ?? 'A buyer'} viewed your contact details${product ? ` on ${product.name}` : ''}.`;
+      let announced: { threadId: string; messageId: string } | undefined;
       await this.prisma.$transaction(async (tx) => {
         const lead = await tx.enquiry.create({
           data: {
@@ -471,8 +474,14 @@ export class EnquiriesService {
           },
           select: { id: true },
         });
-        await this.messaging.post(tx, lead.id, { senderId: null, kind: MessageKind.SYSTEM, body });
+        const note = await this.messaging.post(tx, lead.id, {
+          senderId: null,
+          kind: MessageKind.SYSTEM,
+          body,
+        });
+        announced = { threadId: lead.id, messageId: note.id };
       });
+      if (announced) void this.messaging.announce(announced.threadId, announced.messageId);
       await this.analytics.track('contactReveal', {
         companyId: company.id,
         productId: product?.id ?? null,

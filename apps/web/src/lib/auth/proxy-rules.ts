@@ -35,6 +35,8 @@ const RULES: { pattern: RegExp; methods: Method[] }[] = [
     pattern: /^seller\/products(\/[\w-]+(\/duplicate)?)?$/,
     methods: ['GET', 'POST', 'PATCH', 'DELETE'],
   },
+  // Bulk upload (ADR-0022): the browser reads the spreadsheet and posts JSON rows.
+  { pattern: /^seller\/products\/import$/, methods: ['POST'] },
   { pattern: /^seller\/(enquiries|quotations|leads)(\/[\w-]+)?$/, methods: ['GET', 'PATCH'] },
   { pattern: /^quotations$/, methods: ['POST'] },
   // Billing (ADR-0014). The Razorpay webhook goes to the API directly, never through here.
@@ -43,6 +45,14 @@ const RULES: { pattern: RegExp; methods: Method[] }[] = [
   { pattern: /^seller\/(billing|credits|invoices|payments)$/, methods: ['GET'] },
   { pattern: /^seller\/invoices\/[\w-]+\/pdf$/, methods: ['GET'] },
   { pattern: /^seller\/products\/[\w-]+\/feature$/, methods: ['POST'] },
+  // My Website editor and custom domains (ADR-0018, ADR-0019).
+  {
+    pattern: /^seller\/site(\/(publish|unpublish|domain\/verify))?$/,
+    methods: ['GET', 'PATCH', 'POST'],
+  },
+  { pattern: /^seller\/site\/domain$/, methods: ['POST', 'DELETE'] },
+  // One-time ticket for the live-updates socket (ADR-0021).
+  { pattern: /^realtime\/ticket$/, methods: ['POST'] },
   // Admin panel (ADR-0012). The API re-checks the ADMIN role against the database on every call.
   { pattern: /^admin(\/[\w-]+){1,3}$/, methods: ['GET', 'POST', 'PATCH', 'DELETE'] },
 ];

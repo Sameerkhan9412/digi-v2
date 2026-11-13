@@ -6,6 +6,7 @@ import { type NestExpressApplication } from '@nestjs/platform-express';
 import { EnvValidationError, loadDotEnv } from '@digimart/shared';
 import { AppModule } from './app.module';
 import { configureApp } from './bootstrap';
+import { RedisIoAdapter } from './realtime/redis-io.adapter';
 import { type ApiEnv, ENV, loadApiEnv } from './config/env';
 
 async function bootstrap(): Promise<void> {
@@ -21,6 +22,7 @@ async function bootstrap(): Promise<void> {
   });
   const env = app.get<ApiEnv>(ENV);
   configureApp(app, env);
+  app.useWebSocketAdapter(new RedisIoAdapter(app, env));
 
   await app.listen(env.PORT, '0.0.0.0');
 }

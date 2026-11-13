@@ -12,19 +12,31 @@ import {
   Search,
   Store,
 } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { type Currency } from '@digimart/shared';
 import type { CurrentUser } from '@/lib/auth/session';
 import { accountLinks } from './account-menu';
 import { NavbarSearch } from './navbar-search';
+import { Preferences } from './preferences';
 import { useSignOut } from './use-sign-out';
 
 const linkClass =
   'flex items-center gap-3 rounded-control px-3 py-3 text-[15px] text-navy hover:bg-shadow-dark/40 [&>svg]:size-5 [&>svg]:text-teal';
 
 /** Hamburger drawer (below lg) holding the navbar buttons and account links. */
-export function MobileNav({ user, loginHref }: { user: CurrentUser | null; loginHref: string }) {
+export function MobileNav({
+  user,
+  loginHref,
+  currency,
+}: {
+  user: CurrentUser | null;
+  loginHref: string;
+  currency: Currency;
+}) {
+  const t = useTranslations('Nav');
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   const signOut = useSignOut();
@@ -34,42 +46,42 @@ export function MobileNav({ user, loginHref }: { user: CurrentUser | null; login
   return (
     <>
       <IconButton
-        label="Open menu"
+        label={t('openMenu')}
         icon={<Menu />}
         onClick={() => setOpen(true)}
         className="lg:hidden"
         aria-haspopup="dialog"
       />
-      <Drawer open={open} onClose={() => setOpen(false)} title="Menu" side="left">
-        <nav aria-label="Main" className="flex flex-col gap-1">
+      <Drawer open={open} onClose={() => setOpen(false)} title={t('menu')} side="left">
+        <nav aria-label={t('main')} className="flex flex-col gap-1">
           {!user ? (
             <Link
               href={loginHref}
               className={buttonClasses({ variant: 'primary', fullWidth: true, className: 'mb-3' })}
             >
               <LogIn aria-hidden="true" className="size-4" />
-              Sign In / Sign Up
+              {t('signIn')}
             </Link>
           ) : null}
           <Link href="/categories" className={linkClass}>
             <LayoutGrid aria-hidden="true" />
-            All Categories
+            {t('allCategories')}
           </Link>
           <Link href="/exporters" className={linkClass}>
             <Globe2 aria-hidden="true" />
-            Exporters
+            {t('exporters')}
           </Link>
           <Link href="/sell" className={linkClass}>
             <Store aria-hidden="true" />
-            Sell on Digimart 360
+            {t('sellOn')}
           </Link>
           <Link href="/messages" className={linkClass}>
             <MessageSquare aria-hidden="true" />
-            Messages
+            {t('messages')}
           </Link>
           <Link href="/help" className={linkClass}>
             <HelpCircle aria-hidden="true" />
-            Help
+            {t('help')}
           </Link>
           {user ? (
             <>
@@ -80,7 +92,7 @@ export function MobileNav({ user, loginHref }: { user: CurrentUser | null; login
               {accountLinks(user).map((link) => (
                 <Link key={link.href} href={link.href} className={linkClass}>
                   {link.icon}
-                  {link.label}
+                  {t(link.label)}
                 </Link>
               ))}
               <button
@@ -89,10 +101,12 @@ export function MobileNav({ user, loginHref }: { user: CurrentUser | null; login
                 className={`${linkClass} text-left text-danger-strong [&>svg]:text-danger-strong`}
               >
                 <LogOut aria-hidden="true" />
-                Sign Out
+                {t('signOut')}
               </button>
             </>
           ) : null}
+          <div role="separator" className="my-2 h-px bg-shadow-dark" />
+          <Preferences currency={currency} className="px-3 py-2 text-sm" />
         </nav>
       </Drawer>
     </>
@@ -101,17 +115,18 @@ export function MobileNav({ user, loginHref }: { user: CurrentUser | null; login
 
 /** Search icon (below md) that opens a full-width search sheet. */
 export function MobileSearch({ apiUrl }: { apiUrl?: string }) {
+  const t = useTranslations('Nav');
   const [open, setOpen] = useState(false);
   return (
     <>
       <IconButton
-        label="Search"
+        label={t('search')}
         icon={<Search />}
         onClick={() => setOpen(true)}
         className="md:hidden"
         aria-haspopup="dialog"
       />
-      <Drawer open={open} onClose={() => setOpen(false)} title="Search" side="bottom">
+      <Drawer open={open} onClose={() => setOpen(false)} title={t('search')} side="bottom">
         <NavbarSearch showCity={false} autoFocus apiUrl={apiUrl} />
       </Drawer>
     </>

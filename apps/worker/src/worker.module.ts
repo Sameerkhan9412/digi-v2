@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { LoggerModule } from 'nestjs-pino';
 import { BillingProcessor } from './billing/billing.processor';
+import { SearchProcessor } from './search/search.processor';
 import { DomainsProcessor } from './sites/domains.processor';
 import { ENV, EnvModule, type WorkerEnv } from './config/env';
 import { EmailProcessor } from './email/email.processor';
@@ -47,6 +48,7 @@ import { RedisModule } from './redis/redis-connection';
     MediaProcessor,
     BillingProcessor,
     DomainsProcessor,
+    SearchProcessor,
   ],
 })
 export class WorkerModule {}

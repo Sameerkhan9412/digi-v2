@@ -59,6 +59,17 @@ export async function getHome(): Promise<Home> {
   return home;
 }
 
+export type CompanyQuery = NonNullable<paths['/api/v1/companies']['get']['parameters']['query']>;
+
+export async function getCompanies(query: CompanyQuery) {
+  return unwrapPage(
+    await serverApi({ next: { revalidate: ONE_MINUTE, tags: ['companies'] } }).GET(
+      '/api/v1/companies',
+      { params: { query } },
+    ),
+  );
+}
+
 export async function getCategory(slug: string): Promise<CategoryDetail | null> {
   return unwrap(
     await serverApi({

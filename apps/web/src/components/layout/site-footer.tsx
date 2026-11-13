@@ -1,11 +1,13 @@
 import { APP_NAME, APP_TAGLINE } from '@digimart/shared';
+import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { Logo } from './logo';
 import { NewsletterForm } from './newsletter-form';
 import { FOOTER_COLUMNS, SOCIAL_LINKS, TOP_CITIES } from './site-nav';
 
 /** Footer: an inset neumorphic panel at the page bottom. */
-export function SiteFooter() {
+export async function SiteFooter() {
+  const t = await getTranslations('Footer');
   const year = new Date().getFullYear();
   return (
     <footer className="mx-auto mt-16 max-w-7xl px-4 pb-24 md:pb-8 lg:px-6">
@@ -14,8 +16,7 @@ export function SiteFooter() {
           <div className="flex flex-col gap-4">
             <Logo className="self-start" />
             <p className="max-w-sm text-sm text-teal">
-              {APP_TAGLINE}. India&apos;s B2B marketplace connecting buyers with verified
-              manufacturers, exporters and wholesalers.
+              {APP_TAGLINE}. {t('blurb')}
             </p>
             <NewsletterForm />
           </div>
@@ -24,7 +25,7 @@ export function SiteFooter() {
             {FOOTER_COLUMNS.map((column) => (
               <nav key={column.title} aria-labelledby={`footer-${column.title}`}>
                 <h2 id={`footer-${column.title}`} className="text-sm font-semibold text-navy">
-                  {column.title}
+                  {t(column.title)}
                 </h2>
                 <ul className="mt-3 flex flex-col gap-2">
                   {column.links.map((link) => (
@@ -33,7 +34,7 @@ export function SiteFooter() {
                         href={link.href}
                         className="text-sm text-teal hover:text-brand-strong hover:underline"
                       >
-                        {link.label}
+                        {t(link.label)}
                       </Link>
                     </li>
                   ))}
@@ -45,7 +46,7 @@ export function SiteFooter() {
 
         <nav aria-labelledby="footer-cities" className="mt-10 border-t border-shadow-dark pt-6">
           <h2 id="footer-cities" className="text-sm font-semibold text-navy">
-            Suppliers by city
+            {t('byCity')}
           </h2>
           <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
             {TOP_CITIES.map((city) => (
@@ -62,9 +63,7 @@ export function SiteFooter() {
         </nav>
 
         <div className="mt-8 flex flex-col gap-3 border-t border-shadow-dark pt-6 text-sm text-muted sm:flex-row sm:items-center sm:justify-between">
-          <p>
-            © {year} {APP_NAME}. All rights reserved.
-          </p>
+          <p>{t('rights', { year, name: APP_NAME })}</p>
           {SOCIAL_LINKS.length > 0 ? (
             <ul className="flex gap-4">
               {SOCIAL_LINKS.map((social) => (

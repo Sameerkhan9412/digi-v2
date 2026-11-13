@@ -2,38 +2,40 @@
 
 import { cn } from '@digimart/ui';
 import { Home, LayoutGrid, MessageSquare, PlusCircle, UserRound } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useUnreadMessages } from '@/lib/queries';
 
 /** Sticky bottom navigation on phones (hidden from md up). */
 export function MobileBottomBar({ signedIn }: { signedIn: boolean }) {
+  const t = useTranslations('Nav');
   const pathname = usePathname();
   const unread = useUnreadMessages(signedIn).data ?? 0;
   const items = [
-    { href: '/', label: 'Home', icon: Home, match: (p: string) => p === '/' },
+    { href: '/', label: t('home'), icon: Home, match: (p: string) => p === '/' },
     {
       href: '/categories',
-      label: 'Categories',
+      label: t('categories'),
       icon: LayoutGrid,
       match: (p: string) => p.startsWith('/categor'),
     },
     {
       href: '/post-requirement',
-      label: 'Post Requirement',
+      label: t('postRequirement'),
       icon: PlusCircle,
       match: (p: string) => p.startsWith('/post-requirement'),
       primary: true,
     },
     {
       href: '/messages',
-      label: 'Messages',
+      label: t('messages'),
       icon: MessageSquare,
       match: (p: string) => p.startsWith('/messages'),
     },
     {
       href: signedIn ? '/buyer' : '/login',
-      label: 'Account',
+      label: t('account'),
       icon: UserRound,
       match: (p: string) =>
         p.startsWith('/buyer') || p.startsWith('/login') || p.startsWith('/account'),
@@ -42,7 +44,7 @@ export function MobileBottomBar({ signedIn }: { signedIn: boolean }) {
 
   return (
     <nav
-      aria-label="Quick links"
+      aria-label={t('quickLinks')}
       className="fixed inset-x-0 bottom-0 z-40 bg-surface pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_16px_var(--shadow-dark)] md:hidden"
     >
       <ul className="grid grid-cols-5">
@@ -78,7 +80,7 @@ export function MobileBottomBar({ signedIn }: { signedIn: boolean }) {
                 <span className="text-center">
                   {label}
                   {href === '/messages' && unread > 0 ? (
-                    <span className="sr-only">, {unread} unread</span>
+                    <span className="sr-only">, {t('unread', { count: unread })}</span>
                   ) : null}
                 </span>
               </Link>

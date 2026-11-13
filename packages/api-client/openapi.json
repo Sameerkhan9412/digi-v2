@@ -2577,6 +2577,67 @@
         ]
       }
     },
+    "/api/v1/realtime/ticket": {
+      "post": {
+        "description": "Returns a single-use ticket (valid for one minute) to send as `auth.ticket` when opening the Socket.io connection at `/api/v1/realtime`. Native apps may instead send their access token as `auth.token`. Events are described in ADR-0021.",
+        "operationId": "createRealtimeTicket",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RealtimeTicket"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Live updates are unavailable (Redis).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessToken": []
+          }
+        ],
+        "summary": "Ticket for the live-updates socket",
+        "tags": [
+          "realtime"
+        ]
+      }
+    },
     "/api/v1/threads": {
       "get": {
         "description": "Threads where I am the buyer or my company is the seller, most recent first.",
@@ -5966,6 +6027,77 @@
           }
         ],
         "summary": "Feature a live product on the homepage (uses a plan slot), or stop featuring it",
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/api/v1/seller/products/import": {
+      "post": {
+        "description": "The client reads the CSV or Excel file and sends up to 200 rows keyed by the template column names (`name`, `category`, `type`, `description`, `price_min`, `price_max`, `price_unit`, `moq`, `moq_unit`, `brand`, `specifications`). With `dryRun: true` (the default) nothing is created and each row reports its errors. With `dryRun: false` the valid rows become drafts; invalid rows are skipped and reported. Images are added afterwards.",
+        "operationId": "importSellerProducts",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkImportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/BulkImportResult"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (shape of the request, not of the rows)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "COMPANY_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessToken": []
+          }
+        ],
+        "summary": "Bulk-add products from spreadsheet rows (validate first, then create as drafts)",
         "tags": [
           "seller"
         ]
@@ -16171,6 +16303,143 @@
           "reason"
         ]
       },
+      "BulkImportRequest": {
+        "type": "object",
+        "properties": {
+          "dryRun": {
+            "default": true,
+            "type": "boolean"
+          },
+          "rows": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 8100
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "nullable": true,
+                    "enum": [
+                      null
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "required": [
+          "rows"
+        ]
+      },
+      "BulkImportResult": {
+        "type": "object",
+        "properties": {
+          "dryRun": {
+            "type": "boolean"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "valid": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "invalid": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "created": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "slotsLeft": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "row": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "exclusiveMinimum": true,
+                  "maximum": 9007199254740991
+                },
+                "name": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "ok",
+                    "error",
+                    "created"
+                  ]
+                },
+                "errors": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "field": {
+                        "type": "string"
+                      },
+                      "message": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "field",
+                      "message"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "productId": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "row",
+                "name",
+                "status",
+                "errors",
+                "productId"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "dryRun",
+          "total",
+          "valid",
+          "invalid",
+          "created",
+          "slotsLeft",
+          "rows"
+        ],
+        "additionalProperties": false
+      },
       "BuyLeadDetail": {
         "type": "object",
         "properties": {
@@ -21606,6 +21875,26 @@
           ],
           "additionalProperties": false
         }
+      },
+      "RealtimeTicket": {
+        "type": "object",
+        "properties": {
+          "ticket": {
+            "type": "string",
+            "minLength": 16
+          },
+          "expiresIn": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "ticket",
+          "expiresIn"
+        ],
+        "additionalProperties": false
       },
       "RefreshTokenInput": {
         "type": "object",

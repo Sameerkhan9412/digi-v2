@@ -1,11 +1,20 @@
 import { APP_NAME, APP_TAGLINE } from '@digimart/shared';
 import type { Metadata, Viewport } from 'next';
-import { Inter, Poppins } from 'next/font/google';
+import { Inter, Noto_Sans_Devanagari, Poppins } from 'next/font/google';
+import { NextIntlClientProvider } from 'next-intl';
+import { getLocale, getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { Providers } from './providers';
 import './globals.css';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'swap' });
+// Hindi text (ADR-0023). The browser fetches this subset only when a page uses Devanagari.
+const devanagari = Noto_Sans_Devanagari({
+  subsets: ['devanagari'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-devanagari',
+  display: 'swap',
+});
 const poppins = Poppins({
   subsets: ['latin'],
   weight: ['500', '600', '700'],
@@ -32,17 +41,23 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const [locale, t] = await Promise.all([getLocale(), getTranslations('Common')]);
   return (
-    <html lang="en-IN" className={`${inter.variable} ${poppins.variable}`}>
+    <html
+      lang={locale === 'hi' ? 'hi-IN' : 'en-IN'}
+      className={`${inter.variable} ${poppins.variable} ${devanagari.variable}`}
+    >
       <body className="min-h-dvh bg-surface text-navy">
         <a
           href="#main"
           className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-control focus:bg-brand-strong focus:px-4 focus:py-2 focus:text-white"
         >
-          Skip to main content
+          {t('skipToContent')}
         </a>
-        <Providers>{children}</Providers>
+        <NextIntlClientProvider>
+          <Providers>{children}</Providers>
+        </NextIntlClientProvider>
       </body>
     </html>
   );

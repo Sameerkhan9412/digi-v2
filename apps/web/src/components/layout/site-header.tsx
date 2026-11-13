@@ -1,8 +1,10 @@
 import { buttonClasses } from '@digimart/ui';
 import { Globe2, HelpCircle, Store } from 'lucide-react';
+import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { getCategoryTree } from '@/lib/api';
 import { getCurrentUser } from '@/lib/auth/session';
+import { getDisplayCurrency } from '@/lib/currency';
 import { getServerEnv } from '@/lib/env';
 import { AccountMenu } from './account-menu';
 import { CategoryBar } from './category-bar';
@@ -22,13 +24,18 @@ const navButton =
  * search icon and hamburger.
  */
 export async function SiteHeader() {
-  const [user, categories] = await Promise.all([getCurrentUser(), getCategoryTree()]);
+  const [user, categories, currency, t] = await Promise.all([
+    getCurrentUser(),
+    getCategoryTree(),
+    getDisplayCurrency(),
+    getTranslations('Nav'),
+  ]);
   const loginHref = '/login';
   const apiUrl = getServerEnv().NEXT_PUBLIC_API_URL;
 
   return (
     <header>
-      <TopStrip />
+      <TopStrip currency={currency} />
       <StickyHeader>
         <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 lg:gap-4 lg:px-6">
           <Logo priority />
@@ -36,10 +43,10 @@ export async function SiteHeader() {
           <NavbarSearch className="hidden flex-1 md:block" apiUrl={apiUrl} />
           <div className="flex-1 md:hidden" />
 
-          <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">
+          <nav aria-label={t('primary')} className="hidden items-center gap-1 lg:flex">
             <Link href="/exporters" className={navButton}>
               <Globe2 aria-hidden="true" className="size-4" />
-              Exporters
+              {t('exporters')}
             </Link>
             <Link
               href="/sell"
@@ -50,11 +57,11 @@ export async function SiteHeader() {
               })}
             >
               <Store aria-hidden="true" className="size-4" />
-              Sell
+              {t('sell')}
             </Link>
             <Link href="/help" className={navButton}>
               <HelpCircle aria-hidden="true" className="size-4" />
-              Help
+              {t('help')}
             </Link>
           </nav>
 
@@ -72,11 +79,11 @@ export async function SiteHeader() {
                   href={loginHref}
                   className={buttonClasses({ variant: 'primary', size: 'sm' })}
                 >
-                  Sign In / Sign Up
+                  {t('signIn')}
                 </Link>
               </div>
             )}
-            <MobileNav user={user} loginHref={loginHref} />
+            <MobileNav user={user} loginHref={loginHref} currency={currency} />
           </div>
         </div>
         <CategoryBar categories={categories} />

@@ -418,6 +418,8 @@ Staging searches PostgreSQL until Meilisearch is switched on (design: [ADR-0020]
 
 Checks: `curl http://localhost:7700/health` inside the container returns `available`; a search for a misspelt product name (for example "sarre") still finds sarees. If the API log shows "Meilisearch failed, using PostgreSQL", search keeps working from the database while you investigate.
 
+Phase 5 verification (search, chat, bulk upload, languages, PWA): [staging-verification.md](staging-verification.md).
+
 ## 5. Troubleshooting
 
 | Symptom                                            | Likely cause and fix                                                                                                                                                                                                                               |

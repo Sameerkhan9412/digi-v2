@@ -33,6 +33,7 @@ export const QUEUE_NAMES = {
   MEDIA: 'media',
   BILLING: 'billing',
   SITES: 'sites',
+  SEARCH: 'search',
 } as const;
 export type QueueName = (typeof QUEUE_NAMES)[keyof typeof QUEUE_NAMES];
 
@@ -48,6 +49,12 @@ export const JOB_NAMES = {
   BILLING_DAILY: 'billing.daily',
   /** Check DNS for custom domains still waiting for verification (ADR-0019). */
   SITES_VERIFY_DOMAINS: 'sites.verify-domains',
+  /** Copy rows changed since the last run into the search index (ADR-0020). */
+  SEARCH_SYNC: 'search.sync',
+  /** Remove index entries that no longer match a public row. */
+  SEARCH_RECONCILE: 'search.reconcile',
+  /** Forget the sync position and rebuild every index from the database. */
+  SEARCH_REINDEX: 'search.reindex',
 } as const;
 
 /** Payload of JOB_NAMES.LEADS_MATCH. */

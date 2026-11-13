@@ -201,6 +201,11 @@ jobs:
           INVOICE_EMAIL: ${{ vars.INVOICE_EMAIL }}
           INVOICE_SAC: ${{ vars.INVOICE_SAC }}
           RAZORPAY_KEY_ID: ${{ vars.RAZORPAY_KEY_ID }}
+          SITES_ROOT_DOMAIN: ${{ vars.SITES_ROOT_DOMAIN }}
+          SITES_CNAME_TARGET: ${{ vars.SITES_CNAME_TARGET }}
+          SITES_SERVER_IP: ${{ vars.SITES_SERVER_IP }}
+          MEILI_MASTER_KEY: ${{ secrets.MEILI_MASTER_KEY }}
+          MEILI_SEARCH_KEY: ${{ secrets.MEILI_SEARCH_KEY }}
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
           REDIS_PASSWORD: ${{ secrets.REDIS_PASSWORD }}
           JWT_ACCESS_SECRET: ${{ secrets.JWT_ACCESS_SECRET }}

@@ -111,6 +111,9 @@ services:
       # domains use an A record to SITES_SERVER_IP, this server's public IPv4.
       SITES_CNAME_TARGET: ${SITES_CNAME_TARGET:-}
       SITES_SERVER_IP: ${SITES_SERVER_IP:-}
+      # Search (ADR-0020): Meilisearch when its key is configured, PostgreSQL otherwise.
+      MEILI_HOST: ${MEILI_MASTER_KEY:+http://meilisearch:7700}
+      MEILI_API_KEY: ${MEILI_SEARCH_KEY:-${MEILI_MASTER_KEY:-}}
       SWAGGER_ENABLED: 'true'
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?}
       OTP_HMAC_SECRET: ${OTP_HMAC_SECRET:?}
@@ -132,6 +135,24 @@ services:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
 
+  # Search engine (ADR-0020). Off until COMPOSE_PROFILES=search and MEILI_MASTER_KEY (16+ random
+  # characters) are set in .env; until then the API answers searches from PostgreSQL.
+  meilisearch:
+    <<: *restart
+    profiles: [search]
+    image: getmeili/meilisearch:v1.56
+    environment:
+      MEILI_ENV: production
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:?}
+      MEILI_NO_ANALYTICS: 'true'
+    volumes:
+      - meili-data:/meili_data
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://localhost:7700/health']
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
   worker:
     <<: *restart
     image: ${IMAGE_REGISTRY:?}/digimart360-worker:${IMAGE_TAG:?}
@@ -144,6 +165,9 @@ services:
       WHATSAPP_ENABLED: 'false'
       SITES_ROOT_DOMAIN: ${SITES_ROOT_DOMAIN:-${WEB_DOMAIN}}
       SITES_CNAME_TARGET: ${SITES_CNAME_TARGET:-}
+      # The worker keeps the search index in step with the database and needs the admin key.
+      MEILI_HOST: ${MEILI_MASTER_KEY:+http://meilisearch:7700}
+      MEILI_API_KEY: ${MEILI_MASTER_KEY:-}
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -220,3 +244,4 @@ volumes:
   mailpit-data:
   caddy-data:
   caddy-config:
+  meili-data:

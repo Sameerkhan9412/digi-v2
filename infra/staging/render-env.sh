@@ -23,6 +23,8 @@ OPTIONAL=(
   BACKUP_TIME BACKUP_RETENTION_DAYS BACKUP_HEARTBEAT_URL
   BACKUP_S3_BUCKET BACKUP_S3_ENDPOINT BACKUP_S3_PREFIX BACKUP_S3_REGION
   BACKUP_S3_ACCESS_KEY_ID BACKUP_S3_SECRET_ACCESS_KEY
+  SITES_ROOT_DOMAIN SITES_CNAME_TARGET SITES_SERVER_IP
+  MEILI_MASTER_KEY MEILI_SEARCH_KEY
 )
 
 errors=()
@@ -38,6 +40,8 @@ for name in JWT_ACCESS_SECRET OTP_HMAC_SECRET; do
   value="${!name:-}"
   [[ -z "$value" || ${#value} -ge 32 ]] || errors+=("$name must be 32+ characters")
 done
+[[ -z "${MEILI_MASTER_KEY:-}" || ${#MEILI_MASTER_KEY} -ge 16 ]] ||
+  errors+=("MEILI_MASTER_KEY must be 16+ characters (openssl rand -hex 32)")
 [[ -z "${JWT_ACCESS_SECRET:-}" || "${JWT_ACCESS_SECRET}" != "${OTP_HMAC_SECRET:-}" ]] ||
   errors+=("JWT_ACCESS_SECRET and OTP_HMAC_SECRET must differ")
 for name in WEB_DOMAIN API_DOMAIN; do
@@ -78,3 +82,5 @@ for name in "${REQUIRED[@]}" "${OPTIONAL[@]}"; do
   value="${!name:-}"
   if [[ -n "$value" ]]; then printf "%s='%s'\n" "$name" "$value"; fi
 done
+# Meilisearch (ADR-0020) is a compose profile: running it follows from having its key.
+if [[ -n "${MEILI_MASTER_KEY:-}" ]]; then echo "COMPOSE_PROFILES='search'"; fi

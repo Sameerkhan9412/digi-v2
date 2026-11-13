@@ -41,6 +41,24 @@ export const workerEnvSchema = z.object({
 
   /** Custom-domain checks (ADR-0019): how often to look at domains waiting for DNS (cron). */
   DOMAINS_CRON: z.string().min(9).default('*/5 * * * *'),
+  /** Search index (ADR-0020). Without MEILI_HOST the worker does not index anything. */
+  MEILI_HOST: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => v || undefined)
+    .pipe(z.url().optional()),
+  /** Admin key: the worker creates indexes, applies settings and writes documents. */
+  MEILI_API_KEY: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => v || undefined),
+  /** Incremental sync: how often to copy changed rows into the index (cron). */
+  SEARCH_SYNC_CRON: z.string().min(9).default('* * * * *'),
+  /** Nightly check that removes index entries whose row is gone or no longer public (cron). */
+  SEARCH_RECONCILE_CRON: z.string().min(9).default('15 3 * * *'),
+
   /** Seller sites: root domain for subdomains, and the CNAME target sellers point at. */
   SITES_ROOT_DOMAIN: z
     .string()

@@ -26,5 +26,6 @@ Each major decision gets a short, numbered record. Records are immutable once ac
 | [0020](0020-meilisearch-search.md)              | Meilisearch for search, with PostgreSQL as the fallback                      | Accepted |
 | [0021](0021-live-chat.md)                       | Live chat over Socket.io                                                     | Accepted |
 | [0022](0022-bulk-product-upload.md)             | Bulk product upload from CSV and Excel                                       | Accepted |
+| [0023](0023-language-currency-pwa.md)           | Hindi and English, display currencies and an installable app                 | Accepted |
 
 Template: copy `0001`, keep the headings (Context, Decision, Consequences).

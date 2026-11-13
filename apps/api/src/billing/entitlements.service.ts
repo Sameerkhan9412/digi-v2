@@ -96,6 +96,15 @@ export class EntitlementsService {
     return Math.min(plan.productLimit, SELLER_RULES.MAX_PRODUCTS_PER_COMPANY);
   }
 
+  /** Products the company can still add before reaching its plan limit. */
+  async productSlotsLeft(companyId: string): Promise<number> {
+    const [{ plan }, count] = await Promise.all([
+      this.current(companyId),
+      this.prisma.product.count({ where: { companyId } }),
+    ]);
+    return Math.max(0, this.productLimit(plan) - count);
+  }
+
   /** Before creating or duplicating a product (drafts count: they are one click from live). */
   async assertCanAddProduct(companyId: string): Promise<void> {
     const [{ plan }, count] = await Promise.all([

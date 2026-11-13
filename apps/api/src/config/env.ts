@@ -49,6 +49,16 @@ export const apiEnvSchema = z
     /** Public IPv4 of the edge server, shown to sellers who connect a bare domain (A record). */
     SITES_SERVER_IP: optionalText,
 
+    // Search (ADR-0020). Without MEILI_HOST the API searches PostgreSQL, as in Phase 1.
+    MEILI_HOST: z
+      .string()
+      .trim()
+      .optional()
+      .transform((v) => v || undefined)
+      .pipe(z.url().optional()),
+    /** A search-only key. The worker holds the admin key; the API never writes to the index. */
+    MEILI_API_KEY: optionalText,
+
     // Auth (ADR-0004). Secrets: at least 32 random characters, different per environment.
     JWT_ACCESS_SECRET: z.string().min(32, 'must be at least 32 characters'),
     JWT_ISSUER: z.string().min(1).default('digimart360'),

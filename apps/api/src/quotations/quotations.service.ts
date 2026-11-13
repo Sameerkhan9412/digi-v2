@@ -128,8 +128,8 @@ export class QuotationsService {
     }
     const math = computeQuotation(input.items, input.gstPercent);
 
-    const { quotationId, buyerId, buyerEmail, subject, threadId } = await this.prisma.$transaction(
-      async (tx) => {
+    const { quotationId, buyerId, buyerEmail, subject, threadId, messageId } =
+      await this.prisma.$transaction(async (tx) => {
         let thread: { id: string; buyerId: string | null; email: string; subject: string };
         if (input.enquiryId) {
           const enquiry = await this.enquiries.forCompany(tx, input.enquiryId, companyId);
@@ -177,7 +177,7 @@ export class QuotationsService {
           },
           select: { id: true },
         });
-        await this.messaging.post(tx, thread.id, {
+        const posted = await this.messaging.post(tx, thread.id, {
           senderId: user.id,
           kind: MessageKind.QUOTATION,
           body:
@@ -192,9 +192,11 @@ export class QuotationsService {
           buyerEmail: thread.email,
           subject: thread.subject,
           threadId: thread.id,
+          messageId: posted.id,
         };
-      },
-    );
+      });
+
+    void this.messaging.announce(threadId, messageId);
 
     const quotation = await this.findOrThrow({ id: quotationId });
     await this.notifications.notify({
@@ -294,6 +296,7 @@ export class QuotationsService {
       );
     }
 
+    let decision: { threadId: string; messageId: string } | undefined;
     await this.prisma.$transaction(async (tx) => {
       const claimed = await tx.quotation.updateMany({
         where: { id, status: QuotationStatus.SENT },
@@ -309,7 +312,7 @@ export class QuotationsService {
       if (row.enquiryId) {
         if (status === 'ACCEPTED')
           await this.enquiries.setStatus(tx, row.enquiryId, EnquiryStatus.WON);
-        await this.messaging.post(tx, row.enquiryId, {
+        const note = await this.messaging.post(tx, row.enquiryId, {
           senderId: null,
           kind: MessageKind.SYSTEM,
           body:
@@ -318,8 +321,10 @@ export class QuotationsService {
               : 'The buyer declined this quotation.',
           quotationId: id,
         });
+        decision = { threadId: row.enquiryId, messageId: note.id };
       }
     });
+    if (decision) void this.messaging.announce(decision.threadId, decision.messageId);
 
     const buyer = await this.prisma.user.findUnique({
       where: { id: user.id },

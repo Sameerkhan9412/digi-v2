@@ -1,10 +1,13 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import {
   type AttachmentInput,
   ERROR_CODES,
   LEAD_RULES,
   type Message,
+  REALTIME_EVENTS,
+  type ReadEvent,
   type Thread,
+  type MessageEvent,
 } from '@digimart/shared';
 import { EnquiryStatus, MessageKind, Prisma } from '@prisma/client';
 import { type AuthUser } from '../auth/auth.types';
@@ -14,6 +17,7 @@ import { type PageRequest } from '../common/pagination';
 import { MediaService } from '../media/media.service';
 import { NotificationService } from '../notifications/notification.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { RealtimeService } from '../realtime/realtime.service';
 import { RedisService } from '../redis/redis.service';
 
 type Db = Prisma.TransactionClient | PrismaService;
@@ -33,6 +37,20 @@ const threadSelect = {
 } satisfies Prisma.EnquirySelect;
 
 type ThreadRow = Prisma.EnquiryGetPayload<{ select: typeof threadSelect }>;
+
+const messageSelect = {
+  id: true,
+  kind: true,
+  body: true,
+  attachments: true,
+  quotationId: true,
+  senderId: true,
+  readAt: true,
+  createdAt: true,
+  sender: { select: { name: true } },
+} satisfies Prisma.MessageSelect;
+
+type MessageRow = Prisma.MessageGetPayload<{ select: typeof messageSelect }>;
 
 export interface ThreadAccess {
   thread: ThreadRow;
@@ -71,11 +89,14 @@ function snippet(text: string, max = 140): string {
  */
 @Injectable()
 export class MessagingService {
+  private readonly logger = new Logger(MessagingService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
     private readonly media: MediaService,
     private readonly notifications: NotificationService,
+    private readonly realtime: RealtimeService,
   ) {}
 
   async access(threadId: string, user: AuthUser): Promise<ThreadAccess> {
@@ -186,7 +207,7 @@ export class MessagingService {
     user: AuthUser,
     page: PageRequest,
   ): Promise<{ items: Message[]; total: number }> {
-    const { thread } = await this.access(threadId, user);
+    const { thread, role } = await this.access(threadId, user);
     const where = { enquiryId: thread.id };
     const [rows, total] = await Promise.all([
       this.prisma.message.findMany({
@@ -194,46 +215,88 @@ export class MessagingService {
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip: page.offset,
         take: page.limit,
-        select: {
-          id: true,
-          kind: true,
-          body: true,
-          attachments: true,
-          quotationId: true,
-          senderId: true,
-          readAt: true,
-          createdAt: true,
-          sender: { select: { name: true } },
-        },
+        select: messageSelect,
       }),
       this.prisma.message.count({ where }),
     ]);
-    await this.prisma.message.updateMany({
-      where: { enquiryId: thread.id, ...unreadWhere(user.id) },
-      data: { readAt: new Date() },
-    });
+    await this.markReadFor(thread, role, user);
 
-    const items = rows.map((row): Message => {
-      const mine = row.senderId === user.id;
-      const fromSeller = row.senderId !== null && row.senderId !== thread.buyerId;
-      return {
-        id: row.id,
-        kind: row.kind,
-        body: row.body,
-        attachments: parseAttachments(row.attachments),
-        quotationId: row.quotationId,
-        mine,
-        senderName:
-          row.kind === MessageKind.SYSTEM
-            ? 'Digimart 360'
-            : fromSeller
-              ? thread.company.name
-              : (row.sender?.name ?? thread.name),
-        readAt: row.readAt?.toISOString() ?? null,
-        createdAt: row.createdAt.toISOString(),
-      };
-    });
+    const items = rows.map((row) => this.view(row, thread, user.id));
     return { items, total };
+  }
+
+  /** One message as `viewerId` sees it (`mine`, who it is from). */
+  private view(row: MessageRow, thread: ThreadRow, viewerId: string): Message {
+    const fromSeller = row.senderId !== null && row.senderId !== thread.buyerId;
+    return {
+      id: row.id,
+      kind: row.kind,
+      body: row.body,
+      attachments: parseAttachments(row.attachments),
+      quotationId: row.quotationId,
+      mine: row.senderId === viewerId,
+      senderName:
+        row.kind === MessageKind.SYSTEM
+          ? 'Digimart 360'
+          : fromSeller
+            ? thread.company.name
+            : (row.sender?.name ?? thread.name),
+      readAt: row.readAt?.toISOString() ?? null,
+      createdAt: row.createdAt.toISOString(),
+    };
+  }
+
+  /** The user on the other side of the thread; null for a guest buyer (no account). */
+  counterpartId(thread: ThreadRow, role: 'buyer' | 'seller'): string | null {
+    return role === 'buyer' ? thread.company.ownerId : thread.buyerId;
+  }
+
+  /** Marks the other side's messages read and tells them (live) when something changed. */
+  private async markReadFor(
+    thread: ThreadRow,
+    role: 'buyer' | 'seller',
+    user: AuthUser,
+  ): Promise<number> {
+    const at = new Date();
+    const { count } = await this.prisma.message.updateMany({
+      where: { enquiryId: thread.id, ...unreadWhere(user.id) },
+      data: { readAt: at },
+    });
+    const other = this.counterpartId(thread, role);
+    if (count > 0 && other) {
+      const event: ReadEvent = { threadId: thread.id, at: at.toISOString() };
+      this.realtime.emitToUser(other, REALTIME_EVENTS.READ, event);
+    }
+    return count;
+  }
+
+  /** "I have this conversation open": mark read (used by the live channel). */
+  async markRead(threadId: string, user: AuthUser): Promise<number> {
+    const { thread, role } = await this.access(threadId, user);
+    return this.markReadFor(thread, role, user);
+  }
+
+  /**
+   * Pushes a stored message to both participants' open sessions. Called after the transaction
+   * that wrote it committed; a failure only means the other side sees it on the next fetch.
+   */
+  async announce(threadId: string, messageId: string): Promise<void> {
+    try {
+      const [thread, row] = await Promise.all([
+        this.prisma.enquiry.findUnique({ where: { id: threadId }, select: threadSelect }),
+        this.prisma.message.findUnique({ where: { id: messageId }, select: messageSelect }),
+      ]);
+      if (!thread || !row) return;
+      const participants = new Set(
+        [thread.buyerId, thread.company.ownerId].filter((id): id is string => Boolean(id)),
+      );
+      for (const userId of participants) {
+        const event: MessageEvent = { threadId, message: this.view(row, thread, userId) };
+        this.realtime.emitToUser(userId, REALTIME_EVENTS.MESSAGE, event);
+      }
+    } catch (error) {
+      this.logger.warn({ threadId, messageId, err: (error as Error).message }, 'announce failed');
+    }
   }
 
   async send(
@@ -268,6 +331,7 @@ export class MessagingService {
     });
 
     await this.notifyCounterpart(thread, role, input.body);
+    void this.announce(thread.id, message.id);
     return {
       id: message.id,
       kind: message.kind,

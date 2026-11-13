@@ -674,6 +674,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/realtime/ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ticket for the live-updates socket
+         * @description Returns a single-use ticket (valid for one minute) to send as `auth.ticket` when opening the Socket.io connection at `/api/v1/realtime`. Native apps may instead send their access token as `auth.token`. Events are described in ADR-0021.
+         */
+        post: operations["createRealtimeTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/threads": {
         parameters: {
             query?: never;
@@ -1390,6 +1410,26 @@ export interface paths {
         put?: never;
         /** Feature a live product on the homepage (uses a plan slot), or stop featuring it */
         post: operations["featureSellerProduct"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/products/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bulk-add products from spreadsheet rows (validate first, then create as drafts)
+         * @description The client reads the CSV or Excel file and sends up to 200 rows keyed by the template column names (`name`, `category`, `type`, `description`, `price_min`, `price_max`, `price_unit`, `moq`, `moq_unit`, `brand`, `specifications`). With `dryRun: true` (the default) nothing is created and each row reports its errors. With `dryRun: false` the valid rows become drafts; invalid rows are skipped and reported. Images are added afterwards.
+         */
+        post: operations["importSellerProducts"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3366,6 +3406,32 @@ export interface components {
             /** @default false */
             suspendCompany: boolean;
         };
+        BulkImportRequest: {
+            /** @default true */
+            dryRun: boolean;
+            rows: {
+                [key: string]: string | number | (null);
+            }[];
+        };
+        BulkImportResult: {
+            dryRun: boolean;
+            total: number;
+            valid: number;
+            invalid: number;
+            created: number;
+            slotsLeft: number;
+            rows: {
+                row: number;
+                name: string;
+                /** @enum {string} */
+                status: "ok" | "error" | "created";
+                errors: {
+                    field: string;
+                    message: string;
+                }[];
+                productId: string | null;
+            }[];
+        };
         BuyLeadDetail: {
             id: string;
             title: string;
@@ -4571,6 +4637,10 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         }[];
+        RealtimeTicket: {
+            ticket: string;
+            expiresIn: number;
+        };
         RefreshTokenInput: {
             refreshToken: string;
         };
@@ -7343,6 +7413,48 @@ export interface operations {
             };
         };
     };
+    createRealtimeTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["RealtimeTicket"];
+                        meta: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Live updates are unavailable (Redis). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
     listThreads: {
         parameters: {
             query?: {
@@ -9183,6 +9295,52 @@ export interface operations {
             };
             /** @description INVALID_STATUS_TRANSITION (not live) */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    importSellerProducts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkImportRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["BulkImportResult"];
+                        meta: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description VALIDATION_FAILED (shape of the request, not of the rows) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description COMPANY_REQUIRED */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

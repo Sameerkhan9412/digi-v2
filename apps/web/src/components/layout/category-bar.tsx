@@ -2,6 +2,7 @@
 
 import { cn } from '@digimart/ui';
 import { ChevronDown, LayoutGrid } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -12,6 +13,7 @@ import type { CategoryTree } from '@/lib/api';
  * The mega-menu opens on hover (desktop) and on click/Enter (keyboard, touch); Esc closes it.
  */
 export function CategoryBar({ categories }: { categories: CategoryTree }) {
+  const t = useTranslations('Nav');
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -51,7 +53,7 @@ export function CategoryBar({ categories }: { categories: CategoryTree }) {
   };
 
   return (
-    <nav aria-label="Categories" className="border-t border-shadow-dark/70">
+    <nav aria-label={t('categories')} className="border-t border-shadow-dark/70">
       <div
         ref={rootRef}
         className="relative mx-auto flex max-w-7xl items-center gap-2 px-4 lg:px-6"
@@ -67,7 +69,7 @@ export function CategoryBar({ categories }: { categories: CategoryTree }) {
           className="my-1.5 inline-flex shrink-0 items-center gap-2 rounded-full bg-surface px-3 py-1.5 text-sm font-semibold text-navy shadow-neu-raised-sm transition-shadow hover:shadow-neu-raised"
         >
           <LayoutGrid aria-hidden="true" className="size-4 text-brand-strong" />
-          All Categories
+          {t('allCategories')}
           <ChevronDown
             aria-hidden="true"
             className={cn('size-4 text-teal transition-transform', open && 'rotate-180')}

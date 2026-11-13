@@ -17,6 +17,7 @@ import {
   Users,
 } from 'lucide-react';
 import Image from 'next/image';
+import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { Home } from '@/lib/catalog';
@@ -77,6 +78,7 @@ function Section({
 /* 2 ─ Action strip */
 
 export function ActionStrip({ viewer }: { viewer: QuickViewer | null }) {
+  const t = useTranslations('Home');
   return (
     <div className="grid gap-5 lg:grid-cols-1">
       <QuickRequirementForm viewer={viewer} />
@@ -87,7 +89,7 @@ export function ActionStrip({ viewer }: { viewer: QuickViewer | null }) {
         >
           <Store className="size-5" />
         </span>
-        <h2 className="text-lg font-semibold">Start Selling</h2>
+        <h2 className="text-lg font-semibold">{t('startSelling')}</h2>
         <p className="text-sm text-muted">
           List your products for free and get buyer enquiries every day.
         </p>
@@ -145,12 +147,13 @@ export function TrustStats({ stats }: { stats: Home['stats'] }) {
 /* 4 ─ Trending categories */
 
 export function TrendingCategories({ categories }: { categories: Home['trendingCategories'] }) {
+  const t = useTranslations('Home');
   if (categories.length === 0) return null;
   return (
     <Section id="trending">
       <SectionHeading
         id="trending"
-        title="Trending categories"
+        title={t('trending')}
         action={{ href: '/categories', label: 'All categories' }}
       />
       <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
@@ -186,10 +189,11 @@ export function TrendingCategories({ categories }: { categories: Home['trendingC
 /* 5 ─ Browse by category (stacked rows) */
 
 export function BrowseCategories({ categories }: { categories: Home['browseCategories'] }) {
+  const t = useTranslations('Home');
   if (categories.length === 0) return null;
   return (
     <Section id="browse">
-      <SectionHeading id="browse" title="Browse by category" />
+      <SectionHeading id="browse" title={t('browse')} />
       <ul className="grid gap-5 md:grid-cols-2">
         {categories.map((category) => (
           <li
@@ -248,12 +252,13 @@ export function BrowseCategories({ categories }: { categories: Home['browseCateg
 /* 6 ─ Featured products */
 
 export function FeaturedProducts({ products }: { products: Home['featuredProducts'] }) {
+  const t = useTranslations('Home');
   if (products.length === 0) return null;
   return (
     <Section id="featured">
       <SectionHeading
         id="featured"
-        title="Featured products"
+        title={t('featured')}
         action={{ href: '/search?type=products', label: 'View all' }}
       />
       <Carousel label="Featured products" itemClassName="w-[46%] sm:w-[31%] lg:w-[23%] xl:w-[19%]">
@@ -268,12 +273,13 @@ export function FeaturedProducts({ products }: { products: Home['featuredProduct
 /* 7 ─ Latest buy leads */
 
 export function LatestBuyLeads({ leads }: { leads: Home['latestBuyLeads'] }) {
+  const t = useTranslations('Home');
   if (leads.length === 0) return null;
   return (
     <Section id="buy-leads">
       <SectionHeading
         id="buy-leads"
-        title="Latest buy leads"
+        title={t('buyLeads')}
         description="Fresh requirements from buyers across India."
         action={{ href: '/buy-leads', label: 'View all buy leads' }}
       />
@@ -291,12 +297,13 @@ export function LatestBuyLeads({ leads }: { leads: Home['latestBuyLeads'] }) {
 /* 8 ─ Top exporters */
 
 export function TopExporters({ companies }: { companies: Home['topExporters'] }) {
+  const t = useTranslations('Home');
   if (companies.length === 0) return null;
   return (
     <Section id="exporters">
       <SectionHeading
         id="exporters"
-        title="Top exporters and verified suppliers"
+        title={t('exporters')}
         action={{ href: '/search?type=companies&exporter=true&verified=true', label: 'View all' }}
       />
       <Carousel label="Top exporters" itemClassName="w-[85%] sm:w-[46%] lg:w-[31%] xl:w-[24%]">
@@ -311,6 +318,7 @@ export function TopExporters({ companies }: { companies: Home['topExporters'] })
 /* 9 ─ Premium brands */
 
 export function BrandsStrip({ brands }: { brands: Home['brands'] }) {
+  const t = useTranslations('Home');
   if (brands.length === 0) return null;
   // Rendered twice for a seamless loop; the copy is hidden from assistive tech.
   const row = (hidden: boolean) => (
@@ -331,7 +339,7 @@ export function BrandsStrip({ brands }: { brands: Home['brands'] }) {
   );
   return (
     <Section id="brands">
-      <SectionHeading id="brands" title="Our premium brands" />
+      <SectionHeading id="brands" title={t('brands')} />
       <div className="group overflow-hidden rounded-card py-4 shadow-neu-inset">
         <div className="flex w-max animate-marquee group-hover:[animation-play-state:paused] motion-reduce:animate-none">
           {row(false)}
@@ -400,12 +408,13 @@ function Steps({ title, steps }: { title: string; steps: typeof BUYER_STEPS }) {
 }
 
 export function HowItWorks() {
+  const t = useTranslations('Home');
   return (
     <Section id="how">
-      <SectionHeading id="how" title={`How ${APP_NAME} works`} />
+      <SectionHeading id="how" title={t('how', { name: APP_NAME })} />
       <div className="grid gap-5 lg:grid-cols-2">
-        <Steps title="For buyers" steps={BUYER_STEPS} />
-        <Steps title="For sellers" steps={SELLER_STEPS} />
+        <Steps title={t('forBuyers')} steps={BUYER_STEPS} />
+        <Steps title={t('forSellers')} steps={SELLER_STEPS} />
       </div>
     </Section>
   );
@@ -414,10 +423,11 @@ export function HowItWorks() {
 /* 11 ─ Explore by city */
 
 export function ExploreCities({ cities }: { cities: Home['topCities'] }) {
+  const t = useTranslations('Home');
   if (cities.length === 0) return null;
   return (
     <Section id="cities">
-      <SectionHeading id="cities" title="Explore suppliers by city" />
+      <SectionHeading id="cities" title={t('cities')} />
       <ul className="flex flex-wrap gap-3">
         {cities.map((city) => (
           <li key={city.name}>
@@ -439,10 +449,11 @@ export function ExploreCities({ cities }: { cities: Home['topCities'] }) {
 /* 12 ─ Testimonials */
 
 export function Testimonials({ testimonials }: { testimonials: Home['testimonials'] }) {
+  const t = useTranslations('Home');
   if (testimonials.length === 0) return null;
   return (
     <Section id="testimonials">
-      <SectionHeading id="testimonials" title="What our members say" />
+      <SectionHeading id="testimonials" title={t('testimonials')} />
       <Carousel label="Testimonials" itemClassName="w-[85%] sm:w-[46%] lg:w-[31%]">
         {testimonials.map((t) => (
           <figure
@@ -467,6 +478,7 @@ export function Testimonials({ testimonials }: { testimonials: Home['testimonial
 /* 13 + 14 ─ Websites and app banners */
 
 export function PromoBanners() {
+  const t = useTranslations('Home');
   return (
     <section
       aria-label="More from Digimart 360"
@@ -474,7 +486,7 @@ export function PromoBanners() {
     >
       <div className="flex flex-col gap-3 rounded-card bg-navy p-6 text-white shadow-neu-raised sm:p-8">
         <Globe2 aria-hidden="true" className="size-8" />
-        <h2 className="font-heading text-2xl font-semibold">Get your own business website</h2>
+        <h2 className="font-heading text-2xl font-semibold">{t('website')}</h2>
         <p className="text-white/90">
           Turn your Digimart 360 profile into a branded website on your own domain, with enquiries
           landing in your inbox.
@@ -488,7 +500,7 @@ export function PromoBanners() {
       </div>
       <div className="flex flex-col gap-3 rounded-card bg-surface p-6 shadow-neu-raised sm:p-8">
         <Smartphone aria-hidden="true" className="size-8 text-brand-strong" />
-        <h2 className="font-heading text-2xl font-semibold">Trade on the go</h2>
+        <h2 className="font-heading text-2xl font-semibold">{t('onTheGo')}</h2>
         <p className="text-teal">
           The Digimart 360 Android app is coming soon: browse, enquire and reply to leads from
           anywhere.

@@ -12,6 +12,7 @@ import { EnquiryButton } from '@/components/leads/enquiry-dialog';
 import { SaveButton } from '@/components/leads/save-button';
 import { JsonLd } from '@/components/seo/json-ld';
 import { getCurrentUser } from '@/lib/auth/session';
+import { getConvertedPrice } from '@/lib/currency';
 import { getProduct, getProductReviews, getSimilar, type ProductDetail } from '@/lib/catalog';
 import { getServerEnv } from '@/lib/env';
 import { enquiryViewer, similarSuppliers } from '@/lib/enquiry';
@@ -19,6 +20,7 @@ import { locationText, moqText, priceText, requirementHref } from '@/lib/format'
 import { productJsonLd } from '@/lib/seo';
 import { ViewBeacon } from '@/components/catalog/view-beacon';
 import { Gallery } from '@/components/catalog/product-gallery';
+import { getTranslations } from 'next-intl/server';
 import { ReviewForm, ReviewList } from './reviews';
 
 type Props = {
@@ -107,6 +109,8 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const env = getServerEnv();
   const loginHref = `/login?callbackUrl=${encodeURIComponent(`/product/${product.slug}`)}`;
   const price = priceText(product);
+  const converted = (await getConvertedPrice()).of(product);
+  const t = await getTranslations('Price');
   const moq = moqText(product);
   const seller = product.company;
   const enquiryTarget = {
@@ -156,8 +160,11 @@ export default async function ProductPage({ params, searchParams }: Props) {
                 </a>
               ) : null}
               <p className="font-heading text-2xl font-semibold text-navy">
-                {price ?? <span className="text-teal">Ask for price</span>}
+                {price ?? <span className="text-teal">{t('askForPrice')}</span>}
               </p>
+              {converted ? (
+                <p className="-mt-2 text-sm text-teal">{t('indicative', { amount: converted })}</p>
+              ) : null}
               <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-sm">
                 {moq ? (
                   <>

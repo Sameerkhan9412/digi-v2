@@ -4,6 +4,7 @@ import { cn } from '@digimart/ui';
 import { Building2, ChevronDown, LayoutGrid, MapPin, Package, Search } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { SEARCH_TYPES } from './site-nav';
 
 interface Suggestion {
@@ -41,6 +42,7 @@ export function NavbarSearch({
   /** Public API origin for suggestions; omit to disable autocomplete. */
   apiUrl?: string;
 }) {
+  const t = useTranslations('Nav');
   const id = useId();
   const router = useRouter();
   const [query, setQuery] = useState('');
@@ -130,7 +132,7 @@ export function NavbarSearch({
       action="/search"
       method="get"
       role="search"
-      aria-label="Search Digimart 360"
+      aria-label={t('searchAria')}
       className={cn('relative w-full', className)}
     >
       <div className="flex h-12 w-full items-center rounded-full border border-edge bg-surface shadow-neu-inset">
@@ -146,7 +148,7 @@ export function NavbarSearch({
           >
             {SEARCH_TYPES.map((type) => (
               <option key={type.value} value={type.value}>
-                {type.label}
+                {t(type.labelKey)}
               </option>
             ))}
           </select>
@@ -174,7 +176,7 @@ export function NavbarSearch({
           maxLength={120}
           autoFocus={autoFocus}
           enterKeyHint="search"
-          placeholder="What are you looking for?"
+          placeholder={t('searchPlaceholder')}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           onFocus={() => setOpen(suggestions.length > 0)}
@@ -197,7 +199,7 @@ export function NavbarSearch({
                 name="city"
                 type="text"
                 autoComplete="address-level2"
-                placeholder="All India"
+                placeholder={t('cityPlaceholder')}
                 className="h-full w-full bg-transparent pl-8 pr-2 text-sm text-navy placeholder:text-muted"
               />
             </div>
@@ -216,7 +218,7 @@ export function NavbarSearch({
       <ul
         id={listId}
         role="listbox"
-        aria-label="Suggestions"
+        aria-label={t('suggestions')}
         hidden={!open}
         className="absolute inset-x-0 top-full z-50 mt-2 max-h-96 overflow-y-auto rounded-card bg-surface p-2 shadow-neu-raised"
       >

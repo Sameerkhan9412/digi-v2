@@ -1,6 +1,9 @@
 import path from 'node:path';
 import { withSentryConfig } from '@sentry/nextjs/config';
 import type { NextConfig } from 'next';
+import createNextIntlPlugin from 'next-intl/plugin';
+
+const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 
 const nextConfig: NextConfig = {
   // Self-contained server bundle for the Docker image (infra/docker/web.Dockerfile).
@@ -13,6 +16,18 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   // Linting runs as its own Turborepo task (pnpm lint), not inside next build.
   eslint: { ignoreDuringBuilds: true },
+  headers() {
+    return Promise.resolve([
+      {
+        // The worker must always be revalidated so updates reach visitors promptly.
+        source: '/sw.js',
+        headers: [
+          { key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
+          { key: 'Service-Worker-Allowed', value: '/' },
+        ],
+      },
+    ]);
+  },
   images: {
     remotePatterns: [{ protocol: 'https', hostname: 'res.cloudinary.com' }],
   },
@@ -26,7 +41,7 @@ const uploadSourceMaps = Boolean(
   process.env.SENTRY_AUTH_TOKEN && process.env.SENTRY_ORG && process.env.SENTRY_PROJECT,
 );
 
-export default withSentryConfig(nextConfig, {
+export default withSentryConfig(withNextIntl(nextConfig), {
   org: process.env.SENTRY_ORG,
   project: process.env.SENTRY_PROJECT,
   authToken: process.env.SENTRY_AUTH_TOKEN,

@@ -18,12 +18,14 @@ FROM base AS builder
 COPY --from=pruner /repo/out/json/ .
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm install --frozen-lockfile
 COPY --from=pruner /repo/out/full/ .
-# The Prisma schema lives in apps/api (not part of the worker prune); the worker only needs it to generate the client.
-COPY --from=pruner /repo/apps/api/prisma/schema.prisma /repo/apps/api/prisma/schema.prisma
+# The Prisma schema lives in apps/api (not part of the worker prune). Prisma finds its own install
+# through the package.json beside the schema, so the worker gets its own copy (scripts/db-generate.mjs).
+COPY --from=pruner /repo/apps/api/prisma/schema.prisma /repo/apps/worker/prisma/schema.prisma
 RUN turbo run build --filter=@digimart/worker
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm --filter @digimart/worker deploy --prod --legacy /out
-RUN cd /out && node_modules/.bin/prisma generate --schema /repo/apps/api/prisma/schema.prisma
+RUN mkdir -p /out/prisma && cp /repo/apps/worker/prisma/schema.prisma /out/prisma/schema.prisma 
+ && cd /out && node_modules/.bin/prisma generate --schema prisma/schema.prisma
 
 FROM ${NODE_IMAGE} AS runner
 ARG APP_VERSION=dev

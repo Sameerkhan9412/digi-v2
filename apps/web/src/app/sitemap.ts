@@ -4,7 +4,9 @@ import { TOP_CITIES } from '@/components/layout/site-nav';
 import { getCategoryTree } from '@/lib/api';
 import { absoluteUrl } from '@/lib/seo';
 
-export const revalidate = 3600;
+// Built per request: it needs the API and the site URL, which do not exist at build time. The
+// category fetch is cached for five minutes by the data cache.
+export const dynamic = 'force-dynamic';
 
 /**
  * Sitemap of static pages and every category. Product and company sitemaps (split, one per

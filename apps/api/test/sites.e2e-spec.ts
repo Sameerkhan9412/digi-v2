@@ -10,6 +10,21 @@ import { createTestApp, resetDatabase, type TestContext } from './utils';
 describe('Seller sites (e2e)', () => {
   let ctx: TestContext;
   const http = () => request(ctx.app.getHttpServer());
+
+  // One OTP sign-in for the whole file: a second code for the same email inside the 60 s resend
+  // window is rejected with 429.
+  let ownerToken: string | undefined;
+  const signInOwner = async (): Promise<string> => {
+    if (ownerToken) return ownerToken;
+    const email = 'owner@brass.example';
+    await http().post('/api/v1/auth/otp/request').send({ email }).expect(202);
+    const res = await http()
+      .post('/api/v1/auth/otp/verify')
+      .send({ email, code: ctx.mail.lastCodeFor(email) })
+      .expect(200);
+    ownerToken = (res.body as { data: { accessToken: string } }).data.accessToken;
+    return ownerToken;
+  };
   const ids = { company: '', product: '', otherProduct: '' };
 
   const resolve = (host: string) => http().get('/api/v1/sites/resolve').query({ host });
@@ -215,13 +230,7 @@ describe('Seller sites (e2e)', () => {
     const site = () => http().get('/api/v1/seller/site').set(bearer());
 
     beforeAll(async () => {
-      const email = 'owner@brass.example';
-      await http().post('/api/v1/auth/otp/request').send({ email }).expect(202);
-      const res = await http()
-        .post('/api/v1/auth/otp/verify')
-        .send({ email, code: ctx.mail.lastCodeFor(email) })
-        .expect(200);
-      token = (res.body as { data: { accessToken: string } }).data.accessToken;
+      token = await signInOwner();
     });
 
     it('needs a signed-in seller', async () => {
@@ -342,13 +351,7 @@ describe('Seller sites (e2e)', () => {
     const tls = (domain: string) => http().get('/api/v1/sites/tls-allowed').query({ domain });
 
     beforeAll(async () => {
-      const email = 'owner@brass.example';
-      await http().post('/api/v1/auth/otp/request').send({ email }).expect(202);
-      const res = await http()
-        .post('/api/v1/auth/otp/verify')
-        .send({ email, code: ctx.mail.lastCodeFor(email) })
-        .expect(200);
-      token = (res.body as { data: { accessToken: string } }).data.accessToken;
+      token = await signInOwner();
       await ctx.prisma.company.update({
         where: { id: ids.company },
         data: { planTier: 2, customDomain: null, domainVerifiedAt: null, domainToken: null },

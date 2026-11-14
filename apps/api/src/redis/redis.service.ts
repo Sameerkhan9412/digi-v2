@@ -44,6 +44,21 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   }
 
   async ping(): Promise<string> {
+    // Right after startup the connection is still being made; wait for it rather than failing.
+    if (this.client.status === 'connecting' || this.client.status === 'connect') {
+      await new Promise<void>((resolve, reject) => {
+        const done = (error?: Error) => {
+          this.client.off('ready', onReady);
+          this.client.off('end', onEnd);
+          if (error) reject(error);
+          else resolve();
+        };
+        const onReady = () => done();
+        const onEnd = () => done(new Error('Redis connection closed'));
+        this.client.once('ready', onReady);
+        this.client.once('end', onEnd);
+      });
+    }
     return this.client.ping();
   }
 

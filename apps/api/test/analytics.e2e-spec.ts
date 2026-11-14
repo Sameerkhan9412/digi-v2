@@ -119,7 +119,6 @@ describe('Analytics and lead matching (e2e)', () => {
       .post('/api/v1/enquiries')
       .set(bearer(tokens.buyer))
       .send({
-        companySlug: 'kerala-spice-traders',
         productId: ids.product,
         message: 'Please quote for 500 kg of 550 GL pepper delivered to Mumbai.',
         name: 'Priya',

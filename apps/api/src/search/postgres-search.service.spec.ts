@@ -59,6 +59,16 @@ describe('PostgresSearchService.products', () => {
     expect(result).toMatchObject({ items: [{ id: 'p1' }], total: 1 });
   });
 
+  it('searches the English listing words when the query is a Hinglish synonym', async () => {
+    const { service, valuesOf } = setup({ rows: [{ id: 'p1', total: 1 }] });
+    await service.products({ q: 'kali mirch', sort: 'relevance', page: page() });
+    expect(valuesOf()).toContain(
+      '"काली मिर्च" or "kali mirch" or kalimirch or "black pepper" or pepper',
+    );
+    // The typo-tolerant name match still uses what the user typed.
+    expect(valuesOf()).toContain('kali mirch');
+  });
+
   it('applies every filter as a bound parameter', async () => {
     const { service, sqlOf, valuesOf } = setup();
     await service.products({

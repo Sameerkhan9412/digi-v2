@@ -4,10 +4,12 @@ import {
   buyLeadSort,
   companyFilter,
   companySort,
+  expandQuery,
   indexSettings,
   isProductIndexable,
   productFilter,
   productSort,
+  SYNONYM_GROUPS,
   toCategoryDoc,
   toCompanyDoc,
   toProductDoc,
@@ -226,5 +228,31 @@ describe('indexSettings', () => {
     const rules = (indexSettings('products') as { rankingRules: string[] }).rankingRules;
     expect(rules[0]).toBe('sort');
     expect(rules.at(-1)).toBe('planTier:desc');
+  });
+});
+
+describe('expandQuery', () => {
+  it('expands a Hinglish phrase to every word of its group', () => {
+    expect(expandQuery('kali mirch')).toBe(
+      '"काली मिर्च" or "kali mirch" or kalimirch or "black pepper" or pepper',
+    );
+  });
+  it('is case and spacing insensitive, and works from the Hindi or the English side', () => {
+    expect(expandQuery('  Kali   MIRCH ')).toBe(expandQuery('kali mirch'));
+    expect(expandQuery('haldi')).toBe('हल्दी or haldi or turmeric');
+    expect(expandQuery('turmeric')).toBe('हल्दी or haldi or turmeric');
+  });
+  it('leaves every other query exactly as typed', () => {
+    expect(expandQuery('cnc lathe')).toBe('cnc lathe');
+    expect(expandQuery('organic haldi powder')).toBe('organic haldi powder');
+    expect(expandQuery('   ')).toBe('   ');
+  });
+  it('has no word in two groups with different meanings', () => {
+    const seen = new Map<string, number>();
+    for (const group of SYNONYM_GROUPS)
+      for (const word of group)
+        seen.set(word.toLowerCase(), (seen.get(word.toLowerCase()) ?? 0) + 1);
+    const dupes = [...seen].filter(([, n]) => n > 1).map(([w]) => w);
+    expect(dupes).toEqual([]);
   });
 });

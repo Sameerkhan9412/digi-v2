@@ -309,7 +309,7 @@ describe('Leads, quotations and messaging (e2e)', () => {
         .set(bearer(tokens.kerala))
         .send({
           enquiryId: ids.enquiry,
-          items: [{ name: 'X', quantity: 1, unit: 'Kg', unitPrice: 1 }],
+          items: [{ name: 'Sample item', quantity: 1, unit: 'Kg', unitPrice: 1 }],
           validTill: '2020-01-01',
         })
         .expect(400);
@@ -319,7 +319,7 @@ describe('Leads, quotations and messaging (e2e)', () => {
         .set(bearer(tokens.malabar))
         .send({
           enquiryId: ids.enquiry,
-          items: [{ name: 'X', quantity: 1, unit: 'Kg', unitPrice: 1 }],
+          items: [{ name: 'Sample item', quantity: 1, unit: 'Kg', unitPrice: 1 }],
           validTill: futureDate,
         })
         .expect(404);
@@ -480,7 +480,7 @@ describe('Leads, quotations and messaging (e2e)', () => {
         .set(bearer(tokens.kerala))
         .send({
           requirementId: own.body.data.id,
-          items: [{ name: 'X', quantity: 1, unit: 'Pc', unitPrice: 1 }],
+          items: [{ name: 'Sample item', quantity: 1, unit: 'Pc', unitPrice: 1 }],
           validTill: futureDate,
         })
         .expect(403);
@@ -496,7 +496,7 @@ describe('Leads, quotations and messaging (e2e)', () => {
         .set(bearer(tokens.kerala))
         .send({
           requirementId: ids.requirement,
-          items: [{ name: 'X', quantity: 1, unit: 'Pc', unitPrice: 1 }],
+          items: [{ name: 'Sample item', quantity: 1, unit: 'Pc', unitPrice: 1 }],
           validTill: futureDate,
         })
         .expect(409);

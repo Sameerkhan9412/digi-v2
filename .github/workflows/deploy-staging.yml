@@ -39,6 +39,32 @@ env:
   TAG: ${{ inputs.image_tag || github.sha }}
 
 jobs:
+  # Staging needs its own domains and a server. Until WEB_DOMAIN, API_DOMAIN and SSH_HOST are set
+  # on the staging environment, only CI runs and the rest is skipped (not failed). Environment
+  # variables cannot be read in a job-level `if`, so this job reads them and exposes the result.
+  configure:
+    name: Staging configured?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: staging
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - id: check
+        env:
+          WEB_DOMAIN: ${{ vars.WEB_DOMAIN }}
+          API_DOMAIN: ${{ vars.API_DOMAIN }}
+          SSH_HOST: ${{ vars.SSH_HOST }}
+        run: |
+          if [[ -n "$WEB_DOMAIN" && -n "$API_DOMAIN" && -n "$SSH_HOST" ]]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            msg="Staging is not configured: set WEB_DOMAIN, API_DOMAIN and SSH_HOST on the 'staging' environment (see docs/runbooks/deploy.md). Only CI ran; no images were built or deployed."
+            echo "::notice title=Staging deploy skipped::$msg"
+            echo "$msg" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   ci:
     name: CI
     if: ${{ !inputs.image_tag }}
@@ -46,7 +72,8 @@ jobs:
 
   images:
     name: Image (${{ matrix.app }})
-    needs: ci
+    needs: [ci, configure]
+    if: ${{ needs.configure.outputs.ready == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -87,7 +114,8 @@ jobs:
   # built with the staging environment's variables and published as digimart360-web-staging.
   web-image:
     name: Image (web-staging)
-    needs: ci
+    needs: [ci, configure]
+    if: ${{ needs.configure.outputs.ready == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: staging
@@ -130,10 +158,11 @@ jobs:
 
   deploy:
     name: Deploy to staging
-    needs: [ci, images, web-image]
-    # Runs after a successful build, or straight away for a rollback (image_tag given).
+    needs: [ci, configure, images, web-image]
+    # Runs after a successful build, or straight away for a rollback (image_tag given), and only
+    # once staging is configured.
     if: >-
-      ${{ !cancelled() && (inputs.image_tag ||
+      ${{ !cancelled() && needs.configure.outputs.ready == 'true' && (inputs.image_tag ||
       (needs.images.result == 'success' && needs.web-image.result == 'success')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20

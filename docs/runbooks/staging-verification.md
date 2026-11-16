@@ -82,8 +82,8 @@ Needs a buyer and a seller signed in at the same time, in two browser profiles. 
 
 ### 2.1 Connection
 
-- [ ] Both profiles: DevTools → Network → **WS** shows a connection to `/api/v1/realtime/` with status **101 Switching Protocols** and stays open.
-- [ ] `curl -sI https://api.staging.yourdomain.com/api/v1/realtime/` does not return a 502 (a 400 from Socket.io is fine).
+- [ ] Both profiles: DevTools → Network → **WS** shows a connection to `/api/v1/socket/` with status **101 Switching Protocols** and stays open.
+- [ ] `curl -sI https://api.staging.yourdomain.com/api/v1/socket/` does not return a 502 (a 400 from Socket.io is fine).
 - [ ] Signed out, no WebSocket is opened.
 - [ ] In `bin/dc logs api` there is no repeated "REALTIME_UNAVAILABLE" or ticket error.
 

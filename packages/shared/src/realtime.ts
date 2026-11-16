@@ -8,7 +8,7 @@ import { type Message, messageSchema } from './schemas/leads';
  */
 export const REALTIME = {
   /** Socket.io path on the API origin. */
-  PATH: '/api/v1/realtime',
+  PATH: '/api/v1/socket',
   /** A ticket is single use and expires quickly; clients fetch a fresh one per (re)connect. */
   TICKET_TTL_SECONDS: 60,
   /** Typing indicators are dropped by the receiver after this long without a refresh. */

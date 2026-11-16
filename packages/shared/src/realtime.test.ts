@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addMessage,
+  REALTIME,
   handshakeAuthSchema,
   markMineRead,
   readInSchema,
@@ -69,5 +70,15 @@ describe('cache helpers', () => {
 
   it('names the per-user room', () => {
     expect(userRoom('u1')).toBe('user:u1');
+  });
+});
+
+describe('socket path', () => {
+  it('stays out of the REST ticket route', () => {
+    // Engine.io answers every URL under `<path>/` itself ("Transport unknown"), so a REST route
+    // below the socket path can never be reached.
+    const ticketRoute = '/api/v1/realtime/ticket';
+    expect(ticketRoute.startsWith(`${REALTIME.PATH}/`)).toBe(false);
+    expect(ticketRoute).not.toBe(REALTIME.PATH);
   });
 });

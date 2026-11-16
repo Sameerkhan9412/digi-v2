@@ -18,7 +18,7 @@ Until now a conversation refreshed by polling every 15 seconds ([ADR-0009](0009-
 
 ### Socket.io on the API, scaled with Redis
 
-- **Server:** a NestJS gateway (`ChatGateway`) on the same port as the HTTP API, path `/api/v1/realtime`. Socket.io was named in the brief; it adds reconnection, heartbeats and rooms.
+- **Server:** a NestJS gateway (`ChatGateway`) on the same port as the HTTP API, path `/api/v1/socket` (not under `/api/v1/realtime`: Socket.io would swallow the REST ticket route there). Socket.io was named in the brief; it adds reconnection, heartbeats and rooms.
 - **Scaling:** `@socket.io/redis-adapter` publishes room events through Redis, so a message handled by one API instance reaches sockets held by another. Redis is already a dependency.
 - **Rooms:** each socket joins `user:<id>`. Events are addressed to users, which reaches every device (phone and laptop) and needs no per-thread bookkeeping.
 
@@ -48,7 +48,7 @@ Until now a conversation refreshed by polling every 15 seconds ([ADR-0009](0009-
 
 ### Edge
 
-- Caddy proxies WebSocket upgrades without extra configuration. The local nginx gateway got an explicit upgrade block for `/api/v1/realtime/`.
+- Caddy proxies WebSocket upgrades without extra configuration. The local nginx gateway got an explicit upgrade block for `/api/v1/socket/`.
 - The API pings every 25 seconds so idle proxies keep the connection open.
 - CORS follows the API's allow-list.
 

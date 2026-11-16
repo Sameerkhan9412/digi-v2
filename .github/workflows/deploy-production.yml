@@ -1,0 +1,325 @@
+# Production continuous deployment (ADR-0024, runbook: docs/runbooks/production-deploy.md).
+#
+# Release: tag a commit on main and push the tag.
+#
+#   git tag v1.0.0 && git push origin v1.0.0
+#
+# Then, in order:
+#   1. the tag is checked (vMAJOR.MINOR.PATCH, and the commit is on main)
+#   2. the full CI suite runs on that commit
+#   3. images are built, tagged with the version and pushed to GitHub Container Registry
+#   4. THE DEPLOY WAITS FOR APPROVAL (required reviewers on the "production" environment)
+#   5. over SSH: render .env from GitHub secrets, copy compose/Caddy/scripts, then
+#      bin/deploy.sh <tag> (safety backup, prisma migrate deploy, restart, health checks,
+#      automatic return to the previous release if the new one is not healthy)
+#   6. smoke tests against the public URLs
+#
+# Roll back by hand (Actions -> Deploy production -> Run workflow):
+#   - image_tag = a previous release tag (for example v1.0.0): redeploy it without rebuilding.
+#     It still needs approval. On the server, `bin/deploy.sh --rollback` is the fast path.
+#
+# Two GitHub environments, so the approval is asked once:
+#   production-build  no reviewers; public build-time settings for the web image
+#   production        required reviewers; every secret and the SSH key; only the deploy job uses it
+name: Deploy production
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: 'Existing release tag to deploy without rebuilding (rollback), e.g. v1.0.0.'
+        required: true
+
+# One production deployment at a time; a newer one waits instead of cancelling a half-done deploy.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ inputs.image_tag || github.ref_name }}
+
+jobs:
+  prepare:
+    name: Check the release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Tag format
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] \
+            || { echo "::error::'$TAG' is not a release tag like v1.2.3 or v1.2.3-rc.1"; exit 1; }
+      - uses: actions/checkout@v4
+        if: ${{ !inputs.image_tag }}
+        with:
+          fetch-depth: 0
+      - name: The tagged commit is on main
+        if: ${{ !inputs.image_tag }}
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main \
+            || { echo "::error::$TAG points at a commit that is not on main. Merge it to main first, then tag."; exit 1; }
+
+  ci:
+    name: CI
+    needs: prepare
+    if: ${{ !inputs.image_tag }}
+    uses: ./.github/workflows/ci.yml
+
+  # Production needs its own domains, server and secrets. Until WEB_DOMAIN, API_DOMAIN and
+  # SSH_HOST are set on the production-build environment, only the checks run (not failed).
+  configure:
+    name: Production configured?
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: production-build
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - id: check
+        env:
+          WEB_DOMAIN: ${{ vars.WEB_DOMAIN }}
+          API_DOMAIN: ${{ vars.API_DOMAIN }}
+          SSH_HOST: ${{ vars.SSH_HOST }}
+        run: |
+          if [[ -n "$WEB_DOMAIN" && -n "$API_DOMAIN" && -n "$SSH_HOST" ]]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            msg="Production is not configured: set WEB_DOMAIN, API_DOMAIN and SSH_HOST on the 'production-build' environment (see docs/runbooks/production-deploy.md). Nothing was built or deployed."
+            echo "::warning title=Production deploy skipped::$msg"
+            echo "$msg" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  images:
+    name: Image (${{ matrix.app }})
+    needs: [ci, configure]
+    if: ${{ needs.configure.outputs.ready == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { app: api, context: ., file: infra/docker/api.Dockerfile }
+          - { app: worker, context: ., file: infra/docker/worker.Dockerfile }
+          - { app: backup, context: infra/backup, file: infra/backup/Dockerfile }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Image name
+        id: name
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/digimart360-${{ matrix.app }}" >> "$GITHUB_OUTPUT"
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          push: true
+          build-args: APP_VERSION=${{ env.TAG }}
+          tags: ${{ steps.name.outputs.image }}:${{ env.TAG }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ env.TAG }}
+          cache-from: type=gha,scope=${{ matrix.app }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.app }}
+
+  # The web image bakes in the production URLs and browser Sentry DSN (NEXT_PUBLIC_*), so it is
+  # built with the production-build variables and published as digimart360-web-production.
+  web-image:
+    name: Image (web-production)
+    needs: [ci, configure]
+    if: ${{ needs.configure.outputs.ready == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production-build
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Image name
+        id: name
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/digimart360-web-production" >> "$GITHUB_OUTPUT"
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infra/docker/web.Dockerfile
+          push: true
+          build-args: |
+            APP_VERSION=${{ env.TAG }}
+            NEXT_PUBLIC_SITE_URL=https://${{ vars.WEB_DOMAIN }}
+            NEXT_PUBLIC_API_URL=https://${{ vars.API_DOMAIN }}
+            NEXT_PUBLIC_APP_ENV=production
+            NEXT_PUBLIC_SENTRY_DSN=${{ secrets.SENTRY_DSN_WEB }}
+            SENTRY_ORG=${{ vars.SENTRY_ORG }}
+            SENTRY_PROJECT=${{ vars.SENTRY_PROJECT_WEB }}
+          # Optional source-map upload; a BuildKit secret never lands in an image layer.
+          secrets: |
+            sentry_auth_token=${{ secrets.SENTRY_AUTH_TOKEN }}
+          tags: ${{ steps.name.outputs.image }}:${{ env.TAG }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ env.TAG }}
+          cache-from: type=gha,scope=web-production
+          cache-to: type=gha,mode=max,scope=web-production
+
+  deploy:
+    name: Deploy to production
+    needs: [prepare, ci, configure, images, web-image]
+    # Runs after a successful build, or straight away for a rollback (image_tag given). The
+    # "production" environment makes it wait for a reviewer either way.
+    if: >-
+      ${{ !cancelled() && needs.prepare.result == 'success' && (inputs.image_tag ||
+      (needs.configure.outputs.ready == 'true' && needs.images.result == 'success' &&
+      needs.web-image.result == 'success')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: https://${{ vars.WEB_DOMAIN }}
+    permissions:
+      contents: read
+      packages: read
+    env:
+      SSH_TARGET: ${{ vars.SSH_USER || 'deploy' }}@${{ vars.SSH_HOST }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.image_tag || github.sha }}
+
+      - name: Registry
+        id: registry
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+
+      - name: Check the images exist
+        env:
+          REGISTRY: ${{ steps.registry.outputs.name }}
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          for app in api worker backup web-production; do
+            docker manifest inspect "$REGISTRY/digimart360-$app:$TAG" > /dev/null \
+              || { echo "::error::$REGISTRY/digimart360-$app:$TAG does not exist. Use a release tag that was built before."; exit 1; }
+          done
+
+      - name: SSH key
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          [[ -n "$SSH_PRIVATE_KEY" && -n "$SSH_KNOWN_HOSTS" && -n "${{ vars.SSH_HOST }}" ]] \
+            || { echo "::error::Set SSH_PRIVATE_KEY, SSH_KNOWN_HOSTS (secrets) and SSH_HOST (variable) on the production environment."; exit 1; }
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          # Pinned host key: never trust whatever answers on first connect.
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf 'Host *\n  IdentitiesOnly yes\n  ServerAliveInterval 30\n  StrictHostKeyChecking yes\n' > ~/.ssh/config
+
+      - name: Render .env from secrets
+        env:
+          IMAGE_REGISTRY: ${{ steps.registry.outputs.name }}
+          WEB_DOMAIN: ${{ vars.WEB_DOMAIN }}
+          API_DOMAIN: ${{ vars.API_DOMAIN }}
+          ACME_EMAIL: ${{ vars.ACME_EMAIL }}
+          LOG_LEVEL: ${{ vars.LOG_LEVEL }}
+          TRUST_PROXY_HOPS: ${{ vars.TRUST_PROXY_HOPS }}
+          GOOGLE_CLIENT_IDS: ${{ vars.GOOGLE_CLIENT_IDS }}
+          GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+          CLOUDINARY_CLOUD_NAME: ${{ vars.CLOUDINARY_CLOUD_NAME }}
+          MAIL_FROM: ${{ vars.MAIL_FROM }}
+          BACKUP_TIME: ${{ vars.BACKUP_TIME }}
+          BACKUP_RETENTION_DAYS: ${{ vars.BACKUP_RETENTION_DAYS }}
+          BACKUP_S3_BUCKET: ${{ vars.BACKUP_S3_BUCKET }}
+          BACKUP_S3_ENDPOINT: ${{ vars.BACKUP_S3_ENDPOINT }}
+          BACKUP_S3_PREFIX: ${{ vars.BACKUP_S3_PREFIX }}
+          BACKUP_S3_REGION: ${{ vars.BACKUP_S3_REGION }}
+          INVOICE_LEGAL_NAME: ${{ vars.INVOICE_LEGAL_NAME }}
+          INVOICE_GSTIN: ${{ vars.INVOICE_GSTIN }}
+          INVOICE_ADDRESS: ${{ vars.INVOICE_ADDRESS }}
+          INVOICE_EMAIL: ${{ vars.INVOICE_EMAIL }}
+          INVOICE_SAC: ${{ vars.INVOICE_SAC }}
+          RAZORPAY_KEY_ID: ${{ vars.RAZORPAY_KEY_ID }}
+          SITES_ROOT_DOMAIN: ${{ vars.SITES_ROOT_DOMAIN }}
+          SITES_CNAME_TARGET: ${{ vars.SITES_CNAME_TARGET }}
+          SITES_SERVER_IP: ${{ vars.SITES_SERVER_IP }}
+          MEILI_MASTER_KEY: ${{ secrets.MEILI_MASTER_KEY }}
+          MEILI_SEARCH_KEY: ${{ secrets.MEILI_SEARCH_KEY }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          REDIS_PASSWORD: ${{ secrets.REDIS_PASSWORD }}
+          JWT_ACCESS_SECRET: ${{ secrets.JWT_ACCESS_SECRET }}
+          OTP_HMAC_SECRET: ${{ secrets.OTP_HMAC_SECRET }}
+          CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
+          CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+          SMTP_URL: ${{ secrets.SMTP_URL }}
+          SENTRY_DSN_BACKEND: ${{ secrets.SENTRY_DSN_BACKEND }}
+          SENTRY_DSN_WEB: ${{ secrets.SENTRY_DSN_WEB }}
+          BACKUP_HEARTBEAT_URL: ${{ secrets.BACKUP_HEARTBEAT_URL }}
+          BACKUP_S3_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_ACCESS_KEY_ID }}
+          BACKUP_S3_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET_ACCESS_KEY }}
+          RAZORPAY_KEY_SECRET: ${{ secrets.RAZORPAY_KEY_SECRET }}
+          RAZORPAY_WEBHOOK_SECRET: ${{ secrets.RAZORPAY_WEBHOOK_SECRET }}
+        run: |
+          umask 077
+          mkdir -p bundle/bin bundle/caddy
+          bash infra/production/render-env.sh > bundle/.env
+          cp infra/docker-compose.production.yml bundle/
+          cp infra/production/Caddyfile bundle/caddy/
+          cp infra/production/bin/* bundle/bin/
+
+      - name: Upload configuration
+        run: |
+          tar -C bundle -czf - . | ssh "$SSH_TARGET" \
+            'umask 077 && tar -xzf - -C /opt/digimart --no-same-owner --no-overwrite-dir && chmod 750 /opt/digimart/bin/* && chmod 600 /opt/digimart/.env'
+          rm -rf bundle
+
+      - name: Deploy ${{ env.TAG }}
+        run: |
+          # Short-lived pull credentials: this job's token, removed again right after.
+          echo "${{ secrets.GITHUB_TOKEN }}" | ssh "$SSH_TARGET" "docker login ghcr.io -u '${{ github.actor }}' --password-stdin" > /dev/null
+          status=0
+          ssh "$SSH_TARGET" "bash /opt/digimart/bin/deploy.sh '$TAG'" || status=$?
+          ssh "$SSH_TARGET" 'docker logout ghcr.io' > /dev/null || true
+          exit $status
+
+      - name: Smoke tests
+        run: |
+          set -euo pipefail
+          api="https://${{ vars.API_DOMAIN }}"
+          web="https://${{ vars.WEB_DOMAIN }}"
+          get() { curl -fsS --retry 10 --retry-all-errors --retry-delay 6 --max-time 20 "$@"; }
+          get "$api/ready" > /dev/null
+          version="$(get "$api/health" | jq -r .data.version)"
+          [[ "$version" == "$TAG" ]] || { echo "::error::API runs $version, expected $TAG"; exit 1; }
+          [[ "$(get "$web/api/health" | jq -r .data.version)" == "$TAG" ]] || { echo "::error::web runs another version"; exit 1; }
+          get "$web/" | grep -q 'Digimart 360' || { echo "::error::homepage did not render"; exit 1; }
+          get -o /dev/null "$api/api/v1/categories"
+          # Production must be indexable and must not expose the staging mail catcher.
+          if get -D - -o /dev/null "$web/" | grep -qi '^x-robots-tag:.*noindex'; then
+            echo "::error::production sends a noindex header"; exit 1
+          fi
+          {
+            echo "### Production is running \`$TAG\`"
+            echo "- Web: $web"
+            echo "- API: $api"
+            echo "- Rollback: run this workflow with image_tag = the previous release tag, or \`bin/deploy.sh --rollback\` on the server"
+          } >> "$GITHUB_STEP_SUMMARY"

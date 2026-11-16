@@ -45,6 +45,8 @@ export const JOB_NAMES = {
   /** A buy lead went live: rank matching sellers and notify them (ADR-0016). */
   LEADS_MATCH: 'leads.match',
   MEDIA_DELETE: 'media.delete',
+  /** Fetch photo links from a bulk upload into Cloudinary and attach them to a product (ADR-0025). */
+  PRODUCT_IMAGES_IMPORT: 'product.images-import',
   BILLING_INVOICE_EMAIL: 'billing.invoice-email',
   BILLING_DAILY: 'billing.daily',
   /** Check DNS for custom domains still waiting for verification (ADR-0019). */
@@ -135,6 +137,16 @@ export interface NotificationJob {
 export interface MediaDeleteJob {
   publicId: string;
   resourceType: 'image' | 'raw';
+}
+
+/** Payload of JOB_NAMES.PRODUCT_IMAGES_IMPORT. */
+export interface ProductImagesImportJob {
+  productId: string;
+  companyId: string;
+  /** The seller who ran the upload; told in-app when a link could not be fetched. */
+  userId: string;
+  /** Public https links, already checked by the API. */
+  urls: string[];
 }
 
 /** Limits for lead features. Buy-lead unlocks cost credits: see BILLING_RULES (ADR-0014). */

@@ -22,7 +22,7 @@ Sellers with hundreds of products cannot add them one form at a time. The brief 
 - `dryRun: true` (the default) validates every row and creates nothing. The seller sees how many rows are ready and, for each bad row, which column is wrong and why.
 - `dryRun: false` creates the valid rows and reports the rest. Bad rows never block good ones.
 - **Rows go through `SellerProductsService.create`**, the same code as the single-product form. Plan limits, category rules and slug generation cannot drift. The dry run adds two checks of its own: a repeated product name inside the file, and the plan's remaining product slots.
-- **Everything arrives as a draft, without images.** Photos need Cloudinary uploads, which a spreadsheet cannot carry, and publishing has its own entitlement and moderation rules ([ADR-0010](0010-seller-workspace.md), [ADR-0014](0014-payments-plans-credits.md)). The seller opens each draft, adds photos and publishes.
+- **Everything arrives as a draft, without images** (_photo links are added by [ADR-0025](0025-bulk-upload-photos-and-updates.md)_). Photos need Cloudinary uploads, which a spreadsheet cannot carry, and publishing has its own entitlement and moderation rules ([ADR-0010](0010-seller-workspace.md), [ADR-0014](0014-payments-plans-credits.md)). The seller opens each draft, adds photos and publishes.
 
 ### The template
 
@@ -42,5 +42,5 @@ Rows are created one by one in the request. 200 rows take a few seconds and the 
 
 - **A failure part-way leaves earlier rows created.** The seller is told so. There is no idempotency key, so a retry after a network error can add duplicates; the UI disables the button while a request runs and tells the seller to check the drafts list after an error.
 - **Duplicate detection is per request.** A name repeated across two chunks of a very large file is not caught. Names are not unique in the data model, so this is a convenience, not a rule.
-- **Updating existing products is not supported.** The upload only creates. A "sku" column for upserts is the obvious next step.
+- **Updating existing products is not supported.** The upload only creates. _Superseded: [ADR-0025](0025-bulk-upload-photos-and-updates.md) adds updates (an `id` column and a product export) and photo links._
 - **Verified here:** unit tests for the row rules, the API service (fake products service) and the spreadsheet helpers. Not verified: a real browser reading a real `.xlsx` from Excel or Google Sheets, and the full path against a database.

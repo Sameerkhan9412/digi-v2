@@ -6034,7 +6034,7 @@
     },
     "/api/v1/seller/products/import": {
       "post": {
-        "description": "The client reads the CSV or Excel file and sends up to 200 rows keyed by the template column names (`name`, `category`, `type`, `description`, `price_min`, `price_max`, `price_unit`, `moq`, `moq_unit`, `brand`, `specifications`). With `dryRun: true` (the default) nothing is created and each row reports its errors. With `dryRun: false` the valid rows become drafts; invalid rows are skipped and reported. Images are added afterwards.",
+        "description": "The client reads the CSV or Excel file and sends up to 200 rows keyed by the template column names (`id`, `name`, `category`, `type`, `description`, `price_min`, `price_max`, `price_unit`, `moq`, `moq_unit`, `brand`, `specifications`, `image_urls`). A row without an `id` creates a draft; a row with the `id` of one of your products updates it (only the filled-in columns; it never publishes, unpublishes or removes photos). `image_urls` holds public https photo links separated by `|`: they are fetched into the product a moment after the import. With `dryRun: true` (the default) nothing is saved and each row reports its errors. With `dryRun: false` the valid rows are saved; invalid rows are skipped and reported.",
         "operationId": "importSellerProducts",
         "parameters": [],
         "requestBody": {
@@ -6098,6 +6098,87 @@
           }
         ],
         "summary": "Bulk-add products from spreadsheet rows (validate first, then create as drafts)",
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/api/v1/seller/product-export": {
+      "get": {
+        "description": "One page of rows keyed by the upload column names, with `id` filled in and a read-only `status`. Edit the cells you want to change (a blank cell leaves the product as it is) and send the rows to `POST /seller/products/import`.",
+        "operationId": "exportSellerProducts",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/BulkExportRowList"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN / COMPANY_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessToken": []
+          }
+        ],
+        "summary": "My products in the bulk upload layout, to edit and upload again",
         "tags": [
           "seller"
         ]
@@ -16303,6 +16384,15 @@
           "reason"
         ]
       },
+      "BulkExportRowList": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
       "BulkImportRequest": {
         "type": "object",
         "properties": {
@@ -16367,6 +16457,11 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "updated": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
           "slotsLeft": {
             "type": "integer",
             "minimum": -9007199254740991,
@@ -16391,7 +16486,16 @@
                   "enum": [
                     "ok",
                     "error",
-                    "created"
+                    "created",
+                    "updated"
+                  ]
+                },
+                "action": {
+                  "nullable": true,
+                  "type": "string",
+                  "enum": [
+                    "create",
+                    "update"
                   ]
                 },
                 "errors": {
@@ -16416,14 +16520,21 @@
                 "productId": {
                   "nullable": true,
                   "type": "string"
+                },
+                "photos": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
                 }
               },
               "required": [
                 "row",
                 "name",
                 "status",
+                "action",
                 "errors",
-                "productId"
+                "productId",
+                "photos"
               ],
               "additionalProperties": false
             }
@@ -16435,6 +16546,7 @@
           "valid",
           "invalid",
           "created",
+          "updated",
           "slotsLeft",
           "rows"
         ],

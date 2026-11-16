@@ -10,6 +10,7 @@ import { HealthController } from './health/health.controller';
 import { LeadMatcher } from './leads/lead-matcher';
 import { LeadsProcessor } from './leads/leads.processor';
 import { MediaProcessor } from './media/media.processor';
+import { ProductImageImporter } from './media/product-images';
 import { NotificationDispatcher } from './notifications/dispatcher';
 import { NotificationsProcessor } from './notifications/notifications.processor';
 import { PrismaModule } from './prisma/prisma.service';
@@ -45,6 +46,7 @@ import { RedisModule } from './redis/redis-connection';
     NotificationsProcessor,
     LeadMatcher,
     LeadsProcessor,
+    ProductImageImporter,
     MediaProcessor,
     BillingProcessor,
     DomainsProcessor,

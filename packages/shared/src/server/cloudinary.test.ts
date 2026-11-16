@@ -1,6 +1,11 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { cloudinaryDestroy, cloudinarySignature } from './cloudinary';
+import {
+  CloudinaryRequestError,
+  cloudinaryDestroy,
+  cloudinarySignature,
+  cloudinaryUploadFromUrl,
+} from './cloudinary';
 
 describe('cloudinarySignature', () => {
   it('matches the documented algorithm (sorted params + secret, SHA-1)', () => {
@@ -43,5 +48,74 @@ describe('cloudinaryDestroy', () => {
     expect(body.get('public_id')).toBe('digimart/p/1');
     expect(body.get('api_key')).toBe('key');
     expect(body.get('signature')).toMatch(/^[0-9a-f]{40}$/);
+  });
+});
+
+describe('cloudinaryUploadFromUrl', () => {
+  const credentials = { cloudName: 'demo', apiKey: 'key', apiSecret: 'secret' };
+  const options = {
+    url: 'https://cdn.example.com/1.jpg',
+    publicId: 'digimart360/test/companies/c1/products/abc',
+    maxBytes: 5 * 1024 * 1024,
+    formats: ['jpg', 'png'],
+  };
+  const answer = (status: number, json: unknown) =>
+    vi.fn().mockResolvedValue({ ok: status < 400, status, json: () => Promise.resolve(json) });
+
+  it('sends the link and a signature that covers the options, never the link or key', async () => {
+    const fetchImpl = answer(200, {
+      public_id: options.publicId,
+      secure_url: 'https://res.cloudinary.com/demo/image/upload/v1/x.jpg',
+      bytes: 1234,
+    });
+    const result = await cloudinaryUploadFromUrl(credentials, options, fetchImpl);
+    expect(result).toEqual({
+      publicId: options.publicId,
+      secureUrl: 'https://res.cloudinary.com/demo/image/upload/v1/x.jpg',
+      bytes: 1234,
+    });
+    const [endpoint, init] = fetchImpl.mock.calls[0]!;
+    expect(endpoint).toBe('https://api.cloudinary.com/v1_1/demo/image/upload');
+    const body = init.body as URLSearchParams;
+    expect(body.get('file')).toBe(options.url);
+    expect(body.get('public_id')).toBe(options.publicId);
+    expect(body.get('allowed_formats')).toBe('jpg,png');
+    const expected = cloudinarySignature(
+      {
+        allowed_formats: 'jpg,png',
+        overwrite: 'false',
+        public_id: options.publicId,
+        timestamp: body.get('timestamp') as string,
+      },
+      'secret',
+    );
+    expect(body.get('signature')).toBe(expected);
+  });
+
+  it('treats a 4xx answer as a bad link, and anything else as worth retrying', async () => {
+    await expect(
+      cloudinaryUploadFromUrl(credentials, options, answer(400, { error: { message: 'bad' } })),
+    ).rejects.toBeInstanceOf(CloudinaryRequestError);
+    for (const status of [429, 500, 503]) {
+      const error = await cloudinaryUploadFromUrl(credentials, options, answer(status, {})).catch(
+        (e: unknown) => e,
+      );
+      expect(error).toBeInstanceOf(Error);
+      expect(error).not.toBeInstanceOf(CloudinaryRequestError);
+    }
+  });
+
+  it('rejects an image that is too large and an answer it does not understand', async () => {
+    const big = answer(200, {
+      public_id: 'a',
+      secure_url: 'https://res.cloudinary.com/demo/x.jpg',
+      bytes: 6 * 1024 * 1024,
+    });
+    await expect(cloudinaryUploadFromUrl(credentials, options, big)).rejects.toBeInstanceOf(
+      CloudinaryRequestError,
+    );
+    await expect(
+      cloudinaryUploadFromUrl(credentials, options, answer(200, { public_id: 'a' })),
+    ).rejects.toThrow('unexpected answer');
   });
 });

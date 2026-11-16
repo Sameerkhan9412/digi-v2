@@ -1,6 +1,7 @@
 import { UnrecoverableError } from 'bullmq';
 import { loadWorkerEnv } from '../config/env';
 import { MediaProcessor } from '../media/media.processor';
+import { type ProductImageImporter } from '../media/product-images';
 import { type RedisConnection } from '../redis/redis-connection';
 import { digestNotification, instantNotification, type MatchedLead } from './digest';
 
@@ -50,9 +51,10 @@ describe('MediaProcessor.handle', () => {
         : {}),
     });
   const redis = {} as RedisConnection;
+  const images = {} as ProductImageImporter;
 
   it('deletes via Cloudinary and treats "not found" as done', async () => {
-    const processor = new MediaProcessor(env(true), redis);
+    const processor = new MediaProcessor(env(true), redis, images);
     const fetchImpl = jest
       .fn()
       .mockResolvedValue(new Response(JSON.stringify({ result: 'not found' }), { status: 200 }));
@@ -66,13 +68,13 @@ describe('MediaProcessor.handle', () => {
 
   it('fails without retry when misconfigured or malformed', async () => {
     await expect(
-      new MediaProcessor(env(false), redis).handle({
+      new MediaProcessor(env(false), redis, images).handle({
         name: 'media.delete',
         data: { publicId: 'a' },
       }),
     ).rejects.toBeInstanceOf(UnrecoverableError);
     await expect(
-      new MediaProcessor(env(true), redis).handle({ name: 'media.delete', data: {} }),
+      new MediaProcessor(env(true), redis, images).handle({ name: 'media.delete', data: {} }),
     ).rejects.toBeInstanceOf(UnrecoverableError);
   });
 });

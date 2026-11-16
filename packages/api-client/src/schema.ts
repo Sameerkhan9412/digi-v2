@@ -1427,9 +1427,29 @@ export interface paths {
         put?: never;
         /**
          * Bulk-add products from spreadsheet rows (validate first, then create as drafts)
-         * @description The client reads the CSV or Excel file and sends up to 200 rows keyed by the template column names (`name`, `category`, `type`, `description`, `price_min`, `price_max`, `price_unit`, `moq`, `moq_unit`, `brand`, `specifications`). With `dryRun: true` (the default) nothing is created and each row reports its errors. With `dryRun: false` the valid rows become drafts; invalid rows are skipped and reported. Images are added afterwards.
+         * @description The client reads the CSV or Excel file and sends up to 200 rows keyed by the template column names (`id`, `name`, `category`, `type`, `description`, `price_min`, `price_max`, `price_unit`, `moq`, `moq_unit`, `brand`, `specifications`, `image_urls`). A row without an `id` creates a draft; a row with the `id` of one of your products updates it (only the filled-in columns; it never publishes, unpublishes or removes photos). `image_urls` holds public https photo links separated by `|`: they are fetched into the product a moment after the import. With `dryRun: true` (the default) nothing is saved and each row reports its errors. With `dryRun: false` the valid rows are saved; invalid rows are skipped and reported.
          */
         post: operations["importSellerProducts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/product-export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My products in the bulk upload layout, to edit and upload again
+         * @description One page of rows keyed by the upload column names, with `id` filled in and a read-only `status`. Edit the cells you want to change (a blank cell leaves the product as it is) and send the rows to `POST /seller/products/import`.
+         */
+        get: operations["exportSellerProducts"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3406,6 +3426,9 @@ export interface components {
             /** @default false */
             suspendCompany: boolean;
         };
+        BulkExportRowList: {
+            [key: string]: string;
+        }[];
         BulkImportRequest: {
             /** @default true */
             dryRun: boolean;
@@ -3419,17 +3442,21 @@ export interface components {
             valid: number;
             invalid: number;
             created: number;
+            updated: number;
             slotsLeft: number;
             rows: {
                 row: number;
                 name: string;
                 /** @enum {string} */
-                status: "ok" | "error" | "created";
+                status: "ok" | "error" | "created" | "updated";
+                /** @enum {string|null} */
+                action: "create" | "update" | null;
                 errors: {
                     field: string;
                     message: string;
                 }[];
                 productId: string | null;
+                photos: number;
             }[];
         };
         BuyLeadDetail: {
@@ -9340,6 +9367,41 @@ export interface operations {
                 };
             };
             /** @description COMPANY_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    exportSellerProducts: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["BulkExportRowList"];
+                        meta: components["schemas"]["PageMeta"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN / COMPANY_REQUIRED */
             403: {
                 headers: {
                     [name: string]: unknown;

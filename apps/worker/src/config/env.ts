@@ -89,6 +89,13 @@ export const workerEnvSchema = z.object({
     .trim()
     .optional()
     .transform((v) => v || undefined),
+  /** Root folder, the same value as the API's: uploaded photos land in the seller's folder there. */
+  CLOUDINARY_FOLDER: z
+    .string()
+    .trim()
+    .regex(/^([a-z0-9/_-]+)?$/, 'lower-case letters, digits, / _ - only')
+    .optional()
+    .transform((v) => v || undefined),
 });
 
 export type WorkerEnv = z.output<typeof workerEnvSchema>;

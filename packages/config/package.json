@@ -35,6 +35,6 @@
     "typescript": "^5"
   },
   "scripts": {
-    "test": "node --test scripts/"
+    "test": "node --test"
   }
 }

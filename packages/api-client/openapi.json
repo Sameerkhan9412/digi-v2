@@ -2579,7 +2579,7 @@
     },
     "/api/v1/realtime/ticket": {
       "post": {
-        "description": "Returns a single-use ticket (valid for one minute) to send as `auth.ticket` when opening the Socket.io connection at `/api/v1/realtime`. Native apps may instead send their access token as `auth.token`. Events are described in ADR-0021.",
+        "description": "Returns a single-use ticket (valid for one minute) to send as `auth.ticket` when opening the Socket.io connection at `/api/v1/socket`. Native apps may instead send their access token as `auth.token`. Events are described in ADR-0021.",
         "operationId": "createRealtimeTicket",
         "parameters": [],
         "responses": {

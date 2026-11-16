@@ -685,7 +685,7 @@ export interface paths {
         put?: never;
         /**
          * Ticket for the live-updates socket
-         * @description Returns a single-use ticket (valid for one minute) to send as `auth.ticket` when opening the Socket.io connection at `/api/v1/realtime`. Native apps may instead send their access token as `auth.token`. Events are described in ADR-0021.
+         * @description Returns a single-use ticket (valid for one minute) to send as `auth.ticket` when opening the Socket.io connection at `/api/v1/socket`. Native apps may instead send their access token as `auth.token`. Events are described in ADR-0021.
          */
         post: operations["createRealtimeTicket"];
         delete?: never;

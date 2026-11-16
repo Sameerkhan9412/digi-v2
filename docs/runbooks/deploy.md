@@ -28,6 +28,8 @@ Throughout, replace:
 | `/opt/digimart/backups/`                                               | Daily database backups, 30 days (root-only)                             |
 | `bin/dc`                                                               | `docker compose` with the right files loaded. Use it for every command. |
 
+> **Not configured yet?** Until `WEB_DOMAIN`, `API_DOMAIN` and `SSH_HOST` are set as variables on the GitHub `staging` environment, a merge to `develop` runs CI only. The image, deploy and smoke-test jobs are skipped (the run shows a notice, not a failure). Nothing else changes once you add them.
+
 ---
 
 ## 1. First-time setup

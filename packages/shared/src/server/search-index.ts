@@ -284,7 +284,63 @@ export const SYNONYM_GROUPS: readonly (readonly string[])[] = [
   ['थोक', 'थोक विक्रेता', 'wholesale', 'wholesaler'],
   ['आपूर्तिकर्ता', 'सप्लायर', 'supplier'],
   ['व्यापारी', 'trader', 'dealer'],
+  // Spices and foods (the catalogue is full of them).
+  ['काली मिर्च', 'kali mirch', 'kalimirch', 'black pepper', 'pepper'],
+  ['लाल मिर्च', 'lal mirch', 'lalmirch', 'red chilli', 'red chili', 'chilli', 'chili'],
+  ['हल्दी', 'haldi', 'turmeric'],
+  ['इलायची', 'elaichi', 'cardamom'],
+  ['जीरा', 'जीरे', 'jeera', 'zeera', 'cumin'],
+  ['धनिया', 'dhania', 'coriander'],
+  ['अदरक', 'सोंठ', 'adrak', 'ginger'],
+  ['लौंग', 'laung', 'clove', 'cloves'],
+  ['दालचीनी', 'dalchini', 'cinnamon'],
+  ['हींग', 'heeng', 'hing', 'asafoetida'],
+  ['सरसों', 'sarson', 'mustard'],
+  ['गेहूं', 'गेहूँ', 'gehu', 'gehun', 'wheat'],
+  ['चीनी', 'शक्कर', 'cheeni', 'shakkar', 'sugar'],
+  ['नमक', 'namak', 'salt'],
+  ['काजू', 'kaju', 'cashew', 'cashews'],
+  ['बादाम', 'badam', 'almond', 'almonds'],
+  ['शहद', 'shahad', 'honey'],
+  // Materials and goods.
+  ['रेशम', 'resham', 'silk'],
+  ['ऊन', 'oon', 'wool'],
+  ['जूट', 'jute'],
+  ['चमड़ा', 'चमड़े', 'chamda', 'leather'],
+  ['तांबा', 'ताँबा', 'tamba', 'copper'],
+  ['लोहा', 'loha', 'iron'],
+  ['स्टील', 'steel'],
+  ['खिलौने', 'खिलौना', 'khilone', 'toy', 'toys'],
 ];
+
+const normaliseTerm = (text: string) => text.trim().toLowerCase().split(/\s+/).join(' ');
+
+let synonymLookup: Map<string, readonly string[]> | undefined;
+
+/**
+ * For the PostgreSQL fallback (Meilisearch expands synonyms itself): when the WHOLE query is a
+ * synonym word or phrase, returns a `websearch_to_tsquery` string that matches any member of
+ * its group (`"kali mirch" or "black pepper" or pepper`). Any other query is returned as typed,
+ * so ordinary searches are not changed. A multi-word query that merely contains a synonym is not
+ * expanded; Meilisearch handles that case.
+ */
+export function expandQuery(
+  query: string,
+  groups: readonly (readonly string[])[] = SYNONYM_GROUPS,
+): string {
+  const text = normaliseTerm(query);
+  if (!text) return query;
+  let lookup = groups === SYNONYM_GROUPS ? synonymLookup : undefined;
+  if (!lookup) {
+    lookup = new Map();
+    for (const group of groups) for (const word of group) lookup.set(normaliseTerm(word), group);
+    if (groups === SYNONYM_GROUPS) synonymLookup = lookup;
+  }
+  const group = lookup.get(text);
+  if (!group) return query;
+  // Quotes inside a word would break the phrase syntax; none of ours have any.
+  return group.map((word) => (word.includes(' ') ? `"${word}"` : word)).join(' or ');
+}
 
 /** Meilisearch wants `word -> [other words]`; build it both ways from the groups. */
 export function buildSynonyms(

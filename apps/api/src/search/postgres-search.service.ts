@@ -11,6 +11,7 @@ import {
   type Suggestions,
   VISIBILITY_RULES,
 } from '@digimart/shared';
+import { expandQuery } from '@digimart/shared/server';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CardsService } from './cards.service';
@@ -48,7 +49,8 @@ export const tierBoost = (column: Prisma.Sql) =>
 const categoryTree = (categoryId: string) =>
   sql`(SELECT id FROM "Category" WHERE id = ${categoryId} OR "parentId" = ${categoryId})`;
 
-const tsQuery = (q: string) => sql`websearch_to_tsquery('english', ${q})`;
+// A query that is a known synonym ("kali mirch") also matches its English listing term.
+const tsQuery = (q: string) => sql`websearch_to_tsquery('english', ${expandQuery(q)})`;
 
 interface IdRow {
   id: string;

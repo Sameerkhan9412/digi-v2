@@ -1,23 +1,32 @@
 import { APP_NAME, APP_TAGLINE } from '@digimart/shared';
 import type { Metadata, Viewport } from 'next';
-import { Inter, Noto_Sans_Devanagari, Poppins } from 'next/font/google';
+import localFont from 'next/font/local';
 import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { Providers } from './providers';
 import './globals.css';
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'swap' });
-// Hindi text (ADR-0023). The browser fetches this subset only when a page uses Devanagari.
-const devanagari = Noto_Sans_Devanagari({
-  subsets: ['devanagari'],
-  weight: ['400', '500', '600', '700'],
+// Fonts are bundled (src/fonts, SIL OFL) so builds never depend on fetching Google Fonts.
+const inter = localFont({
+  src: '../fonts/Inter-latin.woff2',
+  weight: '100 900',
+  variable: '--font-inter',
+  display: 'swap',
+});
+// Hindi text (ADR-0023). The browser fetches this file only when a page uses Devanagari.
+const devanagari = localFont({
+  src: '../fonts/NotoSansDevanagari-devanagari.woff2',
+  weight: '100 900',
   variable: '--font-devanagari',
   display: 'swap',
 });
-const poppins = Poppins({
-  subsets: ['latin'],
-  weight: ['500', '600', '700'],
+const poppins = localFont({
+  src: [
+    { path: '../fonts/Poppins-500-latin.woff2', weight: '500', style: 'normal' },
+    { path: '../fonts/Poppins-600-latin.woff2', weight: '600', style: 'normal' },
+    { path: '../fonts/Poppins-700-latin.woff2', weight: '700', style: 'normal' },
+  ],
   variable: '--font-poppins',
   display: 'swap',
 });

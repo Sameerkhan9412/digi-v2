@@ -28,5 +28,6 @@ Each major decision gets a short, numbered record. Records are immutable once ac
 | [0022](0022-bulk-product-upload.md)             | Bulk product upload from CSV and Excel                                       | Accepted |
 | [0023](0023-language-currency-pwa.md)           | Hindi and English, display currencies and an installable app                 | Accepted |
 | [0024](0024-production-deploy.md)               | Production deploy from release tags, with one approval                       | Accepted |
+| [0025](0025-bulk-upload-photos-and-updates.md)  | Bulk upload: photo links and updating existing products                      | Accepted |
 
 Template: copy `0001`, keep the headings (Context, Decision, Consequences).

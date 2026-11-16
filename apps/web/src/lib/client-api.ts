@@ -32,9 +32,34 @@ export class ApiError extends Error {
   }
 }
 
-interface Envelope<T> {
+export interface Envelope<T> {
   data: T;
   meta?: unknown;
+}
+
+/**
+ * Unwraps an openapi-fetch result to the whole envelope (`data` and `meta`, for paginated lists)
+ * or throws ApiError.
+ */
+export async function unwrapEnvelope<T>(
+  call: Promise<{ data?: Envelope<T>; error?: unknown; response: Response }>,
+): Promise<Envelope<T>> {
+  let result: Awaited<typeof call>;
+  try {
+    result = await call;
+  } catch {
+    throw new ApiError('NETWORK_ERROR', 'You appear to be offline. Please try again.', 0);
+  }
+  if (result.data !== undefined) return result.data;
+  if (result.response.ok) return { data: undefined as T };
+  const body = result.error as
+    { error?: { code?: string; message?: string; details?: ApiErrorDetail[] } } | undefined;
+  throw new ApiError(
+    body?.error?.code ?? 'UNKNOWN_ERROR',
+    body?.error?.message ?? 'Something went wrong. Please try again.',
+    result.response.status,
+    Array.isArray(body?.error?.details) ? body.error.details : [],
+  );
 }
 
 /**
@@ -44,22 +69,7 @@ interface Envelope<T> {
 export async function unwrap<T>(
   call: Promise<{ data?: Envelope<T>; error?: unknown; response: Response }>,
 ): Promise<T> {
-  let result: Awaited<typeof call>;
-  try {
-    result = await call;
-  } catch {
-    throw new ApiError('NETWORK_ERROR', 'You appear to be offline. Please try again.', 0);
-  }
-  if (result.data !== undefined) return result.data.data;
-  if (result.response.ok) return undefined as T;
-  const body = result.error as
-    { error?: { code?: string; message?: string; details?: ApiErrorDetail[] } } | undefined;
-  throw new ApiError(
-    body?.error?.code ?? 'UNKNOWN_ERROR',
-    body?.error?.message ?? 'Something went wrong. Please try again.',
-    result.response.status,
-    Array.isArray(body?.error?.details) ? body.error.details : [],
-  );
+  return (await unwrapEnvelope(call)).data;
 }
 
 /** A fresh key per user action, so retries of that action are safe (API idempotency). */

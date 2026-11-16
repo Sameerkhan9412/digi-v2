@@ -1,5 +1,7 @@
 import { z } from 'zod';
-import { createProductSchema } from './seller';
+import { PAGINATION } from '../constants';
+import { paginationQuery } from './common';
+import { createProductSchema, updateProductSchema } from './seller';
 
 /**
  * Bulk product upload (ADR-0022). The client reads the CSV or Excel file and sends the rows as
@@ -12,10 +14,20 @@ export const BULK_PRODUCTS = {
   MAX_ROWS: 200,
   MAX_COLUMNS: 30,
   MAX_CELL_LENGTH: 8100,
+  /** Photo links per row; the product itself holds at most SELLER_RULES.MAX_PRODUCT_IMAGES. */
+  MAX_IMAGE_URLS: 6,
+  MAX_URL_LENGTH: 500,
+  /** Rows per page of `GET /seller/product-export` (the largest page the API serves). */
+  EXPORT_PAGE_SIZE: 50,
 } as const;
 
-/** Template columns, in order. The first row of the file holds these names. */
+/**
+ * Every column the importer understands, in the order the export writes them. The first row of
+ * the file holds these names. `id` is only filled by the export: a row with an id updates that
+ * product, a row without one creates a new product (ADR-0025).
+ */
 export const BULK_COLUMNS = [
+  'id',
   'name',
   'category',
   'type',
@@ -27,11 +39,26 @@ export const BULK_COLUMNS = [
   'moq_unit',
   'brand',
   'specifications',
+  'image_urls',
 ] as const;
 export type BulkColumn = (typeof BULK_COLUMNS)[number];
 
+/** The blank template has no `id` column: everything in it is a new product. */
+export const BULK_TEMPLATE_COLUMNS = BULK_COLUMNS.filter((column) => column !== 'id');
+
+/** The export adds a read-only `status` column (ignored when the file is uploaded again). */
+export const BULK_EXPORT_COLUMNS = [...BULK_COLUMNS.filter((c) => c !== 'image_urls'), 'status'];
+
 /** Extra header spellings people use. Keys are normalised (see `normaliseHeader`). */
 const HEADER_ALIASES: Record<string, BulkColumn> = {
+  product_id: 'id',
+  photos: 'image_urls',
+  photo_urls: 'image_urls',
+  photo_links: 'image_urls',
+  images: 'image_urls',
+  image_links: 'image_urls',
+  image_url: 'image_urls',
+  image: 'image_urls',
   product_name: 'name',
   product: 'name',
   title: 'name',
@@ -113,8 +140,23 @@ export interface RowError {
   message: string;
 }
 
+/** A row that creates a product (no id) or updates one (id given). */
 export type ParsedRow =
-  { ok: true; input: z.output<typeof createProductSchema> } | { ok: false; errors: RowError[] };
+  | {
+      ok: true;
+      action: 'create';
+      input: z.output<typeof createProductSchema>;
+      imageUrls: string[];
+    }
+  | {
+      ok: true;
+      action: 'update';
+      productId: string;
+      /** Only the columns that were filled in; a blank cell leaves the product as it is. */
+      input: Partial<z.output<typeof updateProductSchema>>;
+      imageUrls: string[];
+    }
+  | { ok: false; errors: RowError[] };
 
 /** "₹ 1,20,000.50" → 120000.5; null when blank; NaN when not a number. */
 export function parseAmount(text: string | undefined): number | null {
@@ -143,6 +185,46 @@ export function parseSpecifications(text: string | undefined): {
   return { specs, bad };
 }
 
+/**
+ * A photo link the worker may hand to Cloudinary to fetch: https, no login in the URL, a real
+ * public host name (no IP address, localhost or internal name). Cloudinary does the fetching,
+ * so this is a first filter and not the only defence.
+ */
+export function isAcceptableImageUrl(value: string): boolean {
+  if (value.length > BULK_PRODUCTS.MAX_URL_LENGTH) return false;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== 'https:' || url.username || url.password) return false;
+  if (url.port && url.port !== '443') return false;
+  const host = url.hostname.toLowerCase();
+  if (!host.includes('.') || host.startsWith('[') || host.includes(':')) return false;
+  if (/^[0-9.]+$/.test(host)) return false;
+  return !/(^|\.)(localhost|local|internal|lan|home|corp)$/.test(host);
+}
+
+/** "https://a.com/1.jpg | https://a.com/2.jpg": links separated by | ; or white space. */
+export function parseImageUrls(text: string | undefined): { urls: string[]; bad: string[] } {
+  const urls: string[] = [];
+  const bad: string[] = [];
+  for (const piece of (text ?? '').split(/[\s|;]+/)) {
+    if (!piece) continue;
+    if (!isAcceptableImageUrl(piece)) bad.push(piece);
+    else if (!urls.includes(piece)) urls.push(piece);
+  }
+  return { urls, bad };
+}
+
+/** "Material: HDPE; Colour: Black", the way the template and the export write specifications. */
+export function formatSpecifications(specs: readonly { label: string; value: string }[]): string {
+  return specs
+    .map((spec) => `${spec.label.replace(/[;:]/g, ' ')}: ${spec.value.replace(/;/g, ',')}`)
+    .join('; ');
+}
+
 const FIELD_FOR_COLUMN: Record<string, BulkColumn> = {
   name: 'name',
   categoryId: 'category',
@@ -158,16 +240,26 @@ const FIELD_FOR_COLUMN: Record<string, BulkColumn> = {
 };
 
 /**
- * Turns one file row into a product the API can create, or lists what is wrong with it, using
- * the column names the seller sees. Always a draft: images are added afterwards.
+ * Turns one file row into a product the API can create or update, or lists what is wrong with it,
+ * using the column names the seller sees. New products are always drafts; updates never publish,
+ * unpublish or remove photos. Photo links are returned for the worker to import afterwards.
  */
 export function parseBulkRow(raw: Record<string, unknown>, categories: CategoryIndex): ParsedRow {
   const row = canonicalRow(raw);
   const errors: RowError[] = [];
+  const productId = row.id;
+  const updating = productId !== undefined;
+
+  if (updating && !/^[A-Za-z0-9_-]{8,40}$/.test(productId)) {
+    errors.push({
+      field: 'id',
+      message: 'The id is not valid. Leave it blank to add a new product',
+    });
+  }
 
   let categoryId = '';
   if (!row.category) {
-    errors.push({ field: 'category', message: 'Category is required' });
+    if (!updating) errors.push({ field: 'category', message: 'Category is required' });
   } else {
     const ids = categories.get(row.category.toLowerCase());
     if (!ids) {
@@ -211,7 +303,63 @@ export function parseBulkRow(raw: Record<string, unknown>, categories: CategoryI
       message: `Write specifications as "Label: Value; Label: Value". Check: ${bad[0]!.slice(0, 40)}`,
     });
   }
+
+  const photos = parseImageUrls(row.image_urls);
+  if (photos.bad.length > 0) {
+    errors.push({
+      field: 'image_urls',
+      message: `Photo links must be public https addresses, separated by |. Check: ${photos.bad[0]!.slice(0, 50)}`,
+    });
+  } else if (photos.urls.length > BULK_PRODUCTS.MAX_IMAGE_URLS) {
+    errors.push({
+      field: 'image_urls',
+      message: `Add at most ${BULK_PRODUCTS.MAX_IMAGE_URLS} photo links per product`,
+    });
+  }
   if (errors.length > 0) return { ok: false, errors };
+
+  const toIssues = (issues: readonly { path: PropertyKey[]; message: string }[]): RowError[] =>
+    issues.map((issue) => {
+      const head = String(issue.path[0] ?? '');
+      return {
+        field: FIELD_FOR_COLUMN[head] ?? (head || 'row'),
+        message: head === 'name' && !row.name ? 'Name is required' : issue.message,
+      };
+    });
+
+  if (updating) {
+    const patch: Record<string, unknown> = {};
+    if (row.name !== undefined) patch.name = row.name;
+    if (categoryId) patch.categoryId = categoryId;
+    if (row.type !== undefined) patch.isService = type.startsWith('service');
+    if (row.description !== undefined) patch.description = row.description;
+    if (amounts.price_min !== null) patch.priceMin = amounts.price_min;
+    if (amounts.price_max !== null) patch.priceMax = amounts.price_max;
+    if (row.price_unit !== undefined) patch.priceUnit = row.price_unit;
+    if (amounts.moq !== null) patch.moq = amounts.moq;
+    if (row.moq_unit !== undefined) patch.moqUnit = row.moq_unit;
+    if (row.brand !== undefined) patch.brand = row.brand;
+    if (row.specifications !== undefined) patch.specs = specs;
+
+    if (Object.keys(patch).length === 0) {
+      if (photos.urls.length === 0) {
+        return {
+          ok: false,
+          errors: [{ field: 'row', message: 'Nothing to change: fill in a column besides id' }],
+        };
+      }
+      return { ok: true, action: 'update', productId, input: {}, imageUrls: photos.urls };
+    }
+    const parsed = updateProductSchema.safeParse(patch);
+    if (!parsed.success) return { ok: false, errors: toIssues(parsed.error.issues) };
+    return {
+      ok: true,
+      action: 'update',
+      productId,
+      input: parsed.data,
+      imageUrls: photos.urls,
+    };
+  }
 
   const parsed = createProductSchema.safeParse({
     name: row.name ?? '',
@@ -228,19 +376,8 @@ export function parseBulkRow(raw: Record<string, unknown>, categories: CategoryI
     images: [],
     publish: false,
   });
-  if (!parsed.success) {
-    return {
-      ok: false,
-      errors: parsed.error.issues.map((issue) => {
-        const head = String(issue.path[0] ?? '');
-        return {
-          field: FIELD_FOR_COLUMN[head] ?? (head || 'row'),
-          message: head === 'name' && !row.name ? 'Name is required' : issue.message,
-        };
-      }),
-    };
-  }
-  return { ok: true, input: parsed.data };
+  if (!parsed.success) return { ok: false, errors: toIssues(parsed.error.issues) };
+  return { ok: true, action: 'create', input: parsed.data, imageUrls: photos.urls };
 }
 
 /* ───────────── API contract ───────────── */
@@ -265,9 +402,13 @@ export const bulkRowResultSchema = z.object({
   /** 1-based position in the request, so clients can add their own header offset. */
   row: z.int().positive(),
   name: z.string(),
-  status: z.enum(['ok', 'error', 'created']),
+  status: z.enum(['ok', 'error', 'created', 'updated']),
+  /** What the row does when it is valid: add a new product or change an existing one. */
+  action: z.enum(['create', 'update']).nullable(),
   errors: z.array(z.object({ field: z.string(), message: z.string() })),
   productId: z.string().nullable(),
+  /** Photo links accepted for the worker to import (they arrive a moment after the import). */
+  photos: z.int(),
 });
 export type BulkRowResult = z.output<typeof bulkRowResultSchema>;
 
@@ -277,8 +418,32 @@ export const bulkImportResultSchema = z.object({
   valid: z.int(),
   invalid: z.int(),
   created: z.int(),
+  updated: z.int(),
   /** Free product slots left on the plan before this request. */
   slotsLeft: z.int(),
   rows: z.array(bulkRowResultSchema),
 });
 export type BulkImportResult = z.output<typeof bulkImportResultSchema>;
+
+/* ───────────── export ───────────── */
+
+/**
+ * `GET /seller/product-export?page=`: the seller's products in the upload's column layout (see
+ * BULK_EXPORT_COLUMNS), so a file can be downloaded, edited and uploaded again. Values are text;
+ * `image_urls` is left out (photos already on a product stay as they are), and `status` is for
+ * reading only. Paginated like every list: at most 50 rows a page.
+ */
+export const bulkExportRowSchema = z.record(z.string(), z.string());
+export type BulkExportRow = z.output<typeof bulkExportRowSchema>;
+
+/** `GET /seller/product-export` takes the usual `page` or `cursor`, with the largest page by default. */
+export const bulkExportQuerySchema = z.object({
+  ...paginationQuery,
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(PAGINATION.MAX_LIMIT)
+    .default(BULK_PRODUCTS.EXPORT_PAGE_SIZE),
+});
+export type BulkExportQuery = z.output<typeof bulkExportQuerySchema>;

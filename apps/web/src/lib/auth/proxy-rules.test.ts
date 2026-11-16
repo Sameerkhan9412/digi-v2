@@ -35,6 +35,7 @@ describe('resolveProxyPath', () => {
     ['POST', '/api/v1/payments/p1/verify'],
     ['GET', '/api/v1/payments/p1'],
     ['GET', '/api/v1/seller/billing'],
+    ['GET', '/api/v1/seller/product-export'],
     ['GET', '/api/v1/seller/invoices/i1/pdf'],
     ['POST', '/api/v1/seller/products/p1/feature'],
     ['GET', '/api/v1/seller/site'],

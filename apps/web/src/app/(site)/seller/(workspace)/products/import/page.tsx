@@ -18,8 +18,9 @@ export default async function BulkImportPage() {
       <div>
         <h1 className="text-2xl font-semibold">Bulk upload products</h1>
         <p className="mt-1 text-teal">
-          Add many products at once from a spreadsheet. We check every row first and add the good
-          ones as drafts.
+          Add many products, with photo links, or change products you already have, from a
+          spreadsheet. We check every row first and save only the good ones. New products are
+          drafts.
         </p>
       </div>
       <BulkImport categories={categories} />

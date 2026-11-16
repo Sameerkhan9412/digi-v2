@@ -437,6 +437,155 @@ describe('Seller workspace and saved items (e2e)', () => {
     });
   });
 
+  describe('bulk upload: photos, updates and export', () => {
+    const photo = 'https://cdn.example.com/pepper-1.jpg';
+    const imports = (rows: Record<string, unknown>[], dryRun = false) =>
+      http()
+        .post('/api/v1/seller/products/import')
+        .set(bearer(tokens.seller))
+        .send({ dryRun, rows })
+        .expect(200);
+    let bulkId = '';
+
+    // Later tests count this seller's products: leave none behind.
+    afterAll(async () => {
+      if (bulkId) await ctx.prisma.product.deleteMany({ where: { id: bulkId } });
+    });
+
+    it('creates a draft and queues its photo links for the worker', async () => {
+      ctx.jobs.clear();
+      const res = await imports([
+        {
+          name: 'Bulk Pepper Grade A',
+          category: 'Plastic Raw Materials',
+          price_min: '640',
+          brand: 'Malabar',
+          specifications: 'Grade: A; Packing: 25 kg',
+          image_urls: `${photo} | https://cdn.example.com/pepper-2.jpg`,
+        },
+      ]);
+      expect(res.body.data).toMatchObject({ created: 1, updated: 0, invalid: 0 });
+      const row = res.body.data.rows[0];
+      expect(row).toMatchObject({ status: 'created', action: 'create', photos: 2 });
+      bulkId = row.productId as string;
+
+      const saved = await ctx.prisma.product.findUniqueOrThrow({ where: { id: bulkId } });
+      expect(saved.status).toBe('DRAFT');
+      const queued = ctx.jobs.jobs.filter((job) => job.name === 'product.images-import');
+      expect(queued).toEqual([
+        {
+          queue: 'media',
+          name: 'product.images-import',
+          data: {
+            productId: bulkId,
+            companyId: ids.company,
+            userId: expect.any(String),
+            urls: [photo, 'https://cdn.example.com/pepper-2.jpg'],
+          },
+        },
+      ]);
+    });
+
+    it('rejects a photo link that is not a public https address, creating nothing', async () => {
+      const before = await ctx.prisma.product.count({ where: { companyId: ids.company } });
+      const res = await imports([
+        {
+          name: 'Bad Link Product',
+          category: 'plastic-raw-materials',
+          image_urls: 'http://x.example.com/a.jpg',
+        },
+        {
+          name: 'Local Link Product',
+          category: 'plastic-raw-materials',
+          image_urls: 'https://localhost/a.jpg',
+        },
+      ]);
+      expect(res.body.data.rows.map((r: { status: string }) => r.status)).toEqual([
+        'error',
+        'error',
+      ]);
+      expect(res.body.data.rows[0].errors[0].field).toBe('image_urls');
+      expect(await ctx.prisma.product.count({ where: { companyId: ids.company } })).toBe(before);
+    });
+
+    it('exports the products in the upload layout, with ids and without photo links', async () => {
+      const res = await http()
+        .get('/api/v1/seller/product-export')
+        .set(bearer(tokens.seller))
+        .expect(200);
+      const rows = res.body.data as Record<string, string>[];
+      const mine = rows.find((r) => r.id === bulkId);
+      expect(mine).toEqual({
+        id: bulkId,
+        name: 'Bulk Pepper Grade A',
+        category: 'Industrial Supplies > Plastic Raw Materials',
+        type: 'Product',
+        description: '',
+        price_min: '640',
+        price_max: '',
+        price_unit: '',
+        moq: '',
+        moq_unit: '',
+        brand: 'Malabar',
+        specifications: 'Grade: A; Packing: 25 kg',
+        status: 'DRAFT',
+      });
+      expect(rows.some((r) => r.id === ids.rivalProduct)).toBe(false);
+      expect(res.body.meta).toMatchObject({ total: rows.length, limit: 50 });
+    });
+
+    it('updates an exported row, leaving blank cells, status and photos alone', async () => {
+      ctx.jobs.clear();
+      await ctx.prisma.product.update({
+        where: { id: bulkId },
+        data: { status: 'ACTIVE', publishedAt: new Date() },
+      });
+      const exported = await http()
+        .get('/api/v1/seller/product-export')
+        .set(bearer(tokens.seller))
+        .expect(200);
+      const row = (exported.body.data as Record<string, string>[]).find((r) => r.id === bulkId)!;
+      const res = await imports([
+        { ...row, price_min: '655', brand: '', description: 'Sun dried.' },
+      ]);
+      expect(res.body.data).toMatchObject({ created: 0, updated: 1, invalid: 0 });
+      expect(res.body.data.rows[0]).toMatchObject({
+        status: 'updated',
+        action: 'update',
+        productId: bulkId,
+      });
+
+      const after = await ctx.prisma.product.findUniqueOrThrow({ where: { id: bulkId } });
+      expect(Number(after.priceMin)).toBe(655);
+      expect(after.brand).toBe('Malabar'); // blank cell: unchanged
+      expect(after.description).toBe('Sun dried.');
+      expect(after.status).toBe('ACTIVE'); // an upload never publishes or unpublishes
+      expect(ctx.jobs.jobs.filter((job) => job.name === 'product.images-import')).toHaveLength(0);
+    });
+
+    it('refuses to touch another sellers product', async () => {
+      const res = await imports([{ id: ids.rivalProduct, brand: 'Hijacked' }]);
+      expect(res.body.data.rows[0]).toMatchObject({
+        status: 'error',
+        errors: [{ field: 'id', message: 'This id is not one of your products' }],
+      });
+      const rival = await ctx.prisma.product.findUniqueOrThrow({ where: { id: ids.rivalProduct } });
+      expect(rival.brand).not.toBe('Hijacked');
+    });
+
+    it('a dry run of an update changes nothing', async () => {
+      const res = await imports([{ id: bulkId, price_min: '1' }], true);
+      expect(res.body.data.rows[0]).toMatchObject({ status: 'ok', action: 'update' });
+      const after = await ctx.prisma.product.findUniqueOrThrow({ where: { id: bulkId } });
+      expect(Number(after.priceMin)).toBe(655);
+    });
+
+    it('needs a seller account for the export', async () => {
+      await http().get('/api/v1/seller/product-export').expect(401);
+      await http().get('/api/v1/seller/product-export').set(bearer(tokens.buyer)).expect(403);
+    });
+  });
+
   describe('overview', () => {
     it('summarises the seller’s workspace', async () => {
       await http()

@@ -1,8 +1,10 @@
 import { randomBytes } from 'node:crypto';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import {
+  type BulkExportRow,
   type createProductSchema,
   ERROR_CODES,
+  formatSpecifications,
   type SellerCategoryOption,
   type SellerProductDetail,
   type SellerProductQuery,
@@ -204,6 +206,75 @@ export class SellerProductsService {
       this.prisma.product.count({ where }),
     ]);
     return { items: rows.map(toRow), total };
+  }
+
+  /**
+   * One page of the seller's products in the bulk upload's column layout (ADR-0025), oldest first
+   * so pages do not shift while the seller edits. `image_urls` stays empty: photos already on a
+   * product are not touched by an upload.
+   */
+  async exportRows(
+    user: AuthUser,
+    page: PageRequest,
+  ): Promise<{ rows: BulkExportRow[]; total: number }> {
+    const companyId = this.companies.requireCompany(user);
+    const [products, total] = await Promise.all([
+      this.prisma.product.findMany({
+        where: { companyId },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        skip: page.offset,
+        take: page.limit,
+        select: {
+          id: true,
+          name: true,
+          description: true,
+          isService: true,
+          priceMin: true,
+          priceMax: true,
+          priceUnit: true,
+          moq: true,
+          moqUnit: true,
+          brand: true,
+          status: true,
+          specs: { orderBy: { sortOrder: 'asc' }, select: { label: true, value: true } },
+          category: { select: { name: true, parent: { select: { name: true } } } },
+        },
+      }),
+      this.prisma.product.count({ where: { companyId } }),
+    ]);
+    const text = (value: string | number | null): string => (value === null ? '' : String(value));
+    return {
+      total,
+      rows: products.map((product) => ({
+        id: product.id,
+        name: product.name,
+        // "Parent > Name" always resolves, even when two parents have a child of the same name.
+        category: product.category.parent
+          ? `${product.category.parent.name} > ${product.category.name}`
+          : product.category.name,
+        type: product.isService ? 'Service' : 'Product',
+        description: text(product.description),
+        price_min: text(toNumber(product.priceMin)),
+        price_max: text(toNumber(product.priceMax)),
+        price_unit: text(product.priceUnit),
+        moq: text(product.moq),
+        moq_unit: text(product.moqUnit),
+        brand: text(product.brand),
+        specifications: formatSpecifications(product.specs),
+        status: product.status,
+      })),
+    };
+  }
+
+  /** Which of these product ids belong to the caller's company? */
+  async ownedIds(user: AuthUser, ids: string[]): Promise<Set<string>> {
+    const companyId = this.companies.requireCompany(user);
+    if (ids.length === 0) return new Set();
+    const owned = await this.prisma.product.findMany({
+      where: { companyId, id: { in: ids } },
+      select: { id: true },
+    });
+    return new Set(owned.map((product) => product.id));
   }
 
   async detail(user: AuthUser, id: string): Promise<SellerProductDetail> {

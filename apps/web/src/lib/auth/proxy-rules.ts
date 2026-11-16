@@ -37,6 +37,8 @@ const RULES: { pattern: RegExp; methods: Method[] }[] = [
   },
   // Bulk upload (ADR-0022): the browser reads the spreadsheet and posts JSON rows.
   { pattern: /^seller\/products\/import$/, methods: ['POST'] },
+  // The same products as rows, to edit and upload again (ADR-0025).
+  { pattern: /^seller\/product-export$/, methods: ['GET'] },
   { pattern: /^seller\/(enquiries|quotations|leads)(\/[\w-]+)?$/, methods: ['GET', 'PATCH'] },
   { pattern: /^quotations$/, methods: ['POST'] },
   // Billing (ADR-0014). The Razorpay webhook goes to the API directly, never through here.

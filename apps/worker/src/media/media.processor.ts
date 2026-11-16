@@ -5,14 +5,23 @@ import {
   type OnModuleDestroy,
   type OnModuleInit,
 } from '@nestjs/common';
-import { JOB_NAMES, type MediaDeleteJob, QUEUE_NAMES } from '@digimart/shared';
+import {
+  JOB_NAMES,
+  type MediaDeleteJob,
+  type ProductImagesImportJob,
+  QUEUE_NAMES,
+} from '@digimart/shared';
 import { cloudinaryDestroy } from '@digimart/shared/server';
 import { type Job, UnrecoverableError, Worker } from 'bullmq';
 import { ENV, type WorkerEnv } from '../config/env';
 import { RedisConnection } from '../redis/redis-connection';
 import { reportJobFailure } from '../common/report-failure';
+import { ProductImageImporter } from './product-images';
 
-/** Deletes Cloudinary assets that the API has released (removed images, deleted products). */
+/**
+ * Media jobs: deletes Cloudinary assets the API has released (removed images, deleted products)
+ * and imports the photo links of a bulk upload (ADR-0025).
+ */
 @Injectable()
 export class MediaProcessor implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(MediaProcessor.name);
@@ -21,9 +30,14 @@ export class MediaProcessor implements OnModuleInit, OnModuleDestroy {
   constructor(
     @Inject(ENV) private readonly env: WorkerEnv,
     private readonly redis: RedisConnection,
+    private readonly images: ProductImageImporter,
   ) {}
 
   async handle(job: Pick<Job, 'name' | 'data'>, fetchImpl: typeof fetch = fetch): Promise<string> {
+    if (job.name === JOB_NAMES.PRODUCT_IMAGES_IMPORT) {
+      const result = await this.images.run(job.data as ProductImagesImportJob, fetchImpl);
+      return `added ${result.added}, refused ${result.failed}`;
+    }
     if (job.name !== JOB_NAMES.MEDIA_DELETE)
       throw new UnrecoverableError(`Unknown job "${job.name}"`);
     const data = job.data as Partial<MediaDeleteJob>;
@@ -57,6 +71,15 @@ export class MediaProcessor implements OnModuleInit, OnModuleDestroy {
       this.logger.error({ jobId: job?.id, err: error.message }, 'Media job failed'),
     );
     this.worker.on('failed', (job, error) => reportJobFailure(QUEUE_NAMES.MEDIA, job, error));
+    this.worker.on('failed', (job) => {
+      // Out of retries: say so, so the photos are not just missing without a word.
+      if (
+        job?.name === JOB_NAMES.PRODUCT_IMAGES_IMPORT &&
+        job.attemptsMade >= (job.opts.attempts ?? 1)
+      ) {
+        void this.images.reportGiveUp(job.data as Partial<ProductImagesImportJob>);
+      }
+    });
     this.worker.on('error', (error) => this.logger.warn(`Media worker error: ${error.message}`));
   }
 

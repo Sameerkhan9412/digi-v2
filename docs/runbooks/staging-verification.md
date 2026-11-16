@@ -2,7 +2,7 @@
 
 Phase 5 was built and unit-tested without Docker, a database or a browser. This runbook lists everything that could not be checked there, so a person can do it on staging in about **90 minutes**. Work top to bottom: later sections assume the earlier ones passed.
 
-Design notes: [ADR-0020](../adr/0020-meilisearch-search.md) (search), [ADR-0021](../adr/0021-live-chat.md) (chat), [ADR-0022](../adr/0022-bulk-product-upload.md) (bulk upload), [ADR-0023](../adr/0023-language-currency-pwa.md) (language, currency, PWA). Deploying and rollback: [deploy.md](deploy.md).
+Design notes: [ADR-0020](../adr/0020-meilisearch-search.md) (search), [ADR-0021](../adr/0021-live-chat.md) (chat), [ADR-0022](../adr/0022-bulk-product-upload.md) and [ADR-0025](../adr/0025-bulk-upload-photos-and-updates.md) (bulk upload), [ADR-0023](../adr/0023-language-currency-pwa.md) (language, currency, PWA). Deploying and rollback: [deploy.md](deploy.md).
 
 Mark each box. For anything that fails, write down the step, what you saw, the time, and the `requestId` from the browser's Network tab or the API log, then stop that section and report it.
 
@@ -122,7 +122,7 @@ bin/dc ps api   # two containers
 
 > Caddy balances across the two containers by DNS. If it pins everyone to one container, test with two profiles until they land on different ones, or check `bin/dc logs api` for which container logs each connection.
 
-## 3. Bulk product upload (ADR-0022)
+## 3. Bulk product upload (ADR-0022, ADR-0025)
 
 Sign in as Seller A. Go to **Seller → Products → Bulk upload**.
 
@@ -165,7 +165,30 @@ Make a file with these rows, one problem each, plus one good row:
 - [ ] A 250-row file is checked in two requests and shows one combined result with continuous row numbers.
 - [ ] Prices written as `₹ 1,20,000` or `Rs. 450` are accepted.
 - [ ] Plan limit: on the Free plan (25 products) upload a file that would exceed the remaining slots. The page warns "Your plan has room for N more", the extra rows are marked as over the limit, and confirming adds only N.
-- [ ] Double-click **Add products** quickly: only one batch is created (the button is disabled while running).
+- [ ] Double-click the **Save** button quickly: only one batch is saved (the button is disabled while running).
+
+### 3.5 Photo links (needs real Cloudinary credentials on the API and the worker)
+
+Add an `image_urls` cell to two rows: one with two direct links to real JPG or PNG files (any public image host), one with a link to a normal web page (for example a Google Drive "share" page).
+
+- [ ] The review step says "N photo links will be fetched after the upload".
+- [ ] After confirming, the product with real links shows both photos on its edit page within a minute, in the order of the links, and the first is the cover.
+- [ ] The bad link produces an in-app notification ("Some photos could not be imported for ...") with a link to the product. The product itself was saved.
+- [ ] A link starting with `http://`, one with an IP address and one with `localhost` are refused on their row before anything is saved.
+- [ ] Upload the same file again with the same links for the same product (as an update): no photo is doubled.
+- [ ] A product that already has 10 photos: extra links are reported in the notification, nothing breaks.
+- [ ] With Cloudinary credentials removed from the worker: the product is saved and a notification says photo import is not available.
+- [ ] The fetched images appear in Cloudinary under `<root>/companies/<company id>/products/`.
+
+### 3.6 Changing products you already have
+
+- [ ] **Download my products (.xlsx)** opens in Excel and Google Sheets: the first column is `id`, the last is `status`, one row per product, the category written `Parent > Name`, specifications as `Label: Value; Label: Value`, `image_urls` empty.
+- [ ] Change one price, one description and one brand; blank another product's brand cell. Upload. The review step says "N updates" and nothing else. Confirm: the three changes are on the products, the blanked brand is unchanged, and no product changed status (a live product is still live).
+- [ ] Change the category of one product to another subcategory using `Parent > Name`: it moves and shows under the new category.
+- [ ] Put a product id from **another seller** in a row: that row is refused ("not one of your products").
+- [ ] Mix updates and new products in one file at the plan limit: updates are saved, new products over the limit are refused.
+- [ ] Download as **CSV**, edit in Excel, save as CSV, upload: works, and non-English text survives.
+- [ ] A seller with more than 1,000 products sees the notice that the file holds the first 1,000 (skip if you have no such account).
 - [ ] Sign in as a **buyer** without a company and open `/seller/products/import`: you are not shown the page (you are sent to onboarding or sign-in).
 
 ## 4. Seller website editor and domains (Phase 4 fix)
@@ -267,6 +290,6 @@ pnpm --filter @digimart/api test:e2e
 | 7 Regression              |                                |     |      |
 | 8 E2E tests               |                                |     |      |
 
-**Known gaps to carry forward** (not failures): Hindi has no separate URLs for search engines; exchange rates are a reference table; bulk upload only creates drafts without photos; chat has no presence indicator and guest buyers get email only; the production Caddy must drop the staging `noindex` header; seller-site page views are not counted.
+**Known gaps to carry forward** (not failures): Hindi has no separate URLs for search engines; exchange rates are a reference table; bulk upload cannot clear a field or delete products, and photo links must be direct image addresses; chat has no presence indicator and guest buyers get email only; the production Caddy must drop the staging `noindex` header; seller-site page views are not counted.
 
 If a section fails, the quickest rollbacks are: remove `MEILI_MASTER_KEY` and redeploy (search back to PostgreSQL), or roll back the release as described in [deploy.md section 3](deploy.md).

@@ -1,20 +1,36 @@
 'use client';
 
-import { BULK_PRODUCTS, type BulkImportResult, type SellerCategoryOption } from '@digimart/shared';
+import {
+  BULK_PRODUCTS,
+  type BulkExportRow,
+  type BulkImportResult,
+  type SellerCategoryOption,
+} from '@digimart/shared';
 import { Badge, Button, buttonClasses, Table, TBody, Td, Th, THead, useToast } from '@digimart/ui';
-import { CheckCircle2, Download, FileSpreadsheet, TriangleAlert, Upload } from 'lucide-react';
+import {
+  CheckCircle2,
+  Download,
+  FileSpreadsheet,
+  Image as ImageIcon,
+  TriangleAlert,
+  Upload,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import {
   chunkRows,
+  collectPages,
   downloadCsvTemplate,
   downloadExcelTemplate,
+  downloadProductsCsv,
+  downloadProductsExcel,
   mergeResults,
   readSpreadsheet,
   type SheetRow,
+  summarise,
   TEMPLATE_NOTES,
 } from '@/lib/bulk-import';
-import { clientApi, errorMessage, unwrap } from '@/lib/client-api';
+import { clientApi, errorMessage, unwrap, unwrapEnvelope } from '@/lib/client-api';
 
 type Stage =
   | { name: 'pick' }
@@ -34,6 +50,19 @@ async function run(rows: SheetRow[], dryRun: boolean): Promise<BulkImportResult>
     parts.push({ start: chunk.start, result });
   }
   return mergeResults(parts);
+}
+
+/** The seller's products as upload rows, page by page (at most one file's worth). */
+async function loadMyProducts(): Promise<{ rows: BulkExportRow[]; truncated: boolean }> {
+  return collectPages(async (page) => {
+    const answer = await unwrapEnvelope(
+      clientApi.GET('/api/v1/seller/product-export', {
+        params: { query: { page, limit: BULK_PRODUCTS.EXPORT_PAGE_SIZE } },
+      }),
+    );
+    const meta = answer.meta as { pageCount?: number } | undefined;
+    return { rows: answer.data, pageCount: meta?.pageCount ?? 1 };
+  });
 }
 
 export function BulkImport({ categories }: { categories: SellerCategoryOption[] }) {
@@ -67,10 +96,7 @@ export function BulkImport({ categories }: { categories: SellerCategoryOption[] 
     try {
       const result = await run(current.rows, false);
       setStage({ name: 'done', file: current.file, result });
-      toast.show({
-        title: `${result.created} ${result.created === 1 ? 'product' : 'products'} added as drafts`,
-        variant: 'success',
-      });
+      toast.show({ title: doneTitle(result), variant: 'success' });
     } catch (error) {
       // Rows created before the failure stay; checking again would list them as duplicates.
       setProblem(
@@ -84,16 +110,38 @@ export function BulkImport({ categories }: { categories: SellerCategoryOption[] 
     task().catch((error: unknown) => toast.show({ title: errorMessage(error), variant: 'error' }));
   };
 
+  /** Downloads the seller's own products in the upload layout, to edit and upload again. */
+  const downloadMine = (kind: 'xlsx' | 'csv') =>
+    download(async () => {
+      const { rows, truncated } = await loadMyProducts();
+      if (rows.length === 0) {
+        toast.show({
+          title: 'You have no products yet. Use the template to add some.',
+          variant: 'info',
+        });
+        return;
+      }
+      if (kind === 'xlsx') await downloadProductsExcel(rows, categories);
+      else await downloadProductsCsv(rows);
+      if (truncated) {
+        toast.show({
+          title: `The file holds your first ${rows.length} products: that is the most one upload can take.`,
+          variant: 'info',
+        });
+      }
+    });
+
   const busy = stage.name === 'reading' || stage.name === 'checking' || stage.name === 'importing';
 
   return (
     <div className="flex flex-col gap-6">
       <section aria-labelledby="step-1" className="rounded-card bg-surface p-5 shadow-neu-raised">
         <h2 id="step-1" className="text-lg font-semibold">
-          1. Download the template
+          1. Get a file
         </h2>
         <p className="mt-1 text-sm text-teal">
-          The Excel file also lists your categories. Fill one product per row, then upload it below.
+          <strong className="text-navy">To add new products:</strong> download the template. The
+          Excel file also lists your categories. Fill one product per row.
         </p>
         <div className="mt-3 flex flex-wrap gap-3">
           <Button variant="neutral" onClick={download(() => downloadExcelTemplate(categories))}>
@@ -103,6 +151,21 @@ export function BulkImport({ categories }: { categories: SellerCategoryOption[] 
           <Button variant="neutral" onClick={download(downloadCsvTemplate)}>
             <Download aria-hidden="true" className="size-4" />
             CSV template
+          </Button>
+        </div>
+        <p className="mt-5 text-sm text-teal">
+          <strong className="text-navy">To change products you already have:</strong> download them,
+          edit the cells you want to change and upload the file again. Keep the id column as it is.
+          Blank cells stay as they are, and nothing is published or removed.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-3">
+          <Button variant="neutral" onClick={downloadMine('xlsx')}>
+            <FileSpreadsheet aria-hidden="true" className="size-4" />
+            Download my products (.xlsx)
+          </Button>
+          <Button variant="neutral" onClick={downloadMine('csv')}>
+            <Download aria-hidden="true" className="size-4" />
+            Download my products (CSV)
           </Button>
         </div>
         <details className="mt-4 text-sm">
@@ -122,7 +185,7 @@ export function BulkImport({ categories }: { categories: SellerCategoryOption[] 
           2. Upload and check
         </h2>
         <p className="mt-1 text-sm text-teal">
-          .csv or .xlsx, up to 2 MB. Nothing is added until you confirm.
+          .csv or .xlsx, up to 2 MB. Nothing is saved until you confirm.
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <input
@@ -174,17 +237,47 @@ export function BulkImport({ categories }: { categories: SellerCategoryOption[] 
   );
 }
 
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** "3 new products, 2 updates" */
+function whatItDoes(result: BulkImportResult): string {
+  const { creates, updates } = summarise(result);
+  const parts = [
+    creates > 0 ? plural(creates, 'new product', 'new products') : '',
+    updates > 0 ? plural(updates, 'update', 'updates') : '',
+  ].filter(Boolean);
+  return parts.join(' and ');
+}
+
+function doneTitle(result: BulkImportResult): string {
+  const parts = [
+    result.created > 0 ? `${plural(result.created, 'product', 'products')} added as drafts` : '',
+    result.updated > 0 ? `${plural(result.updated, 'product', 'products')} updated` : '',
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(', ') : 'Nothing was saved';
+}
+
 function Summary({ result }: { result: BulkImportResult }) {
+  const { photos } = summarise(result);
   return (
     <p className="text-sm text-teal">
-      {result.total} {result.total === 1 ? 'row' : 'rows'} read:{' '}
-      <strong className="text-navy">{result.valid} ready</strong>
+      {plural(result.total, 'row', 'rows')} read:{' '}
+      <strong className="text-navy">
+        {result.valid} ready{result.valid > 0 ? ` (${whatItDoes(result)})` : ''}
+      </strong>
       {result.invalid > 0 ? (
         <>
           , <strong className="text-danger-strong">{result.invalid} with problems</strong>
         </>
       ) : null}
       .
+      {photos > 0 ? (
+        <>
+          {' '}
+          <ImageIcon aria-hidden="true" className="inline size-3.5 align-text-bottom" />{' '}
+          {plural(photos, 'photo link', 'photo links')} will be fetched after the upload.
+        </>
+      ) : null}
     </p>
   );
 }
@@ -254,10 +347,10 @@ function Review({
           3. Review {file}
         </h2>
         <Summary result={result} />
-        {result.slotsLeft < result.total ? (
+        {result.rows.some((r) => r.errors.some((e) => e.message.includes('product limit'))) ? (
           <p className="mt-1 text-sm text-warning-strong">
             Your plan has room for {result.slotsLeft} more{' '}
-            {result.slotsLeft === 1 ? 'product' : 'products'}. Rows beyond that are skipped.
+            {result.slotsLeft === 1 ? 'product' : 'products'}. New products beyond that are skipped.
           </p>
         ) : null}
       </div>
@@ -269,9 +362,7 @@ function Review({
           loading={importing}
           onClick={onImport}
         >
-          {result.valid === 0
-            ? 'Nothing to add'
-            : `Add ${result.valid} ${result.valid === 1 ? 'product' : 'products'} as drafts`}
+          {result.valid === 0 ? 'Nothing to save' : `Save: ${whatItDoes(result)}`}
         </Button>
         <Button variant="ghost" disabled={importing} onClick={onCancel}>
           Cancel
@@ -279,7 +370,8 @@ function Review({
       </div>
       {result.invalid > 0 && result.valid > 0 ? (
         <p className="text-sm text-muted">
-          Rows with problems are skipped. Fix them in the file and upload only those rows later.
+          Rows with problems are skipped. Fix them in the file and upload only those rows later. New
+          products are saved as drafts.
         </p>
       ) : null}
     </section>
@@ -295,31 +387,48 @@ function Done({
   result: BulkImportResult;
   onAgain: () => void;
 }) {
+  const { photos, warnings } = summarise(result);
   return (
     <section
       aria-labelledby="done"
       className="flex flex-col gap-4 rounded-card bg-surface p-5 shadow-neu-raised"
     >
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <CheckCircle2 aria-hidden="true" className="size-5 text-success-strong" />
         <h2 id="done" className="text-lg font-semibold">
-          {result.created} {result.created === 1 ? 'product' : 'products'} added from {file}
+          {doneTitle(result)} from {file}
         </h2>
-        <Badge variant="neutral">Drafts</Badge>
+        {result.created > 0 ? <Badge variant="neutral">Drafts</Badge> : null}
       </div>
-      <p className="text-sm text-teal">
-        Open each draft to add photos, then publish it.{' '}
-        {result.invalid > 0
-          ? `${result.invalid} ${result.invalid === 1 ? 'row was' : 'rows were'} skipped:`
-          : ''}
-      </p>
+      <ul className="list-disc space-y-1 pl-5 text-sm text-teal">
+        {result.created > 0 ? (
+          <li>New products are drafts: check them, then publish from the Products page.</li>
+        ) : null}
+        {result.updated > 0 ? <li>Updated products keep their status and their photos.</li> : null}
+        {photos > 0 ? (
+          <li>
+            {plural(photos, 'photo link is', 'photo links are')} being fetched and will appear on
+            the products within a minute or two. If a link cannot be fetched, you will get a
+            notification.
+          </li>
+        ) : null}
+        {result.invalid > 0 ? (
+          <li>{plural(result.invalid, 'row was', 'rows were')} skipped (listed below).</li>
+        ) : null}
+      </ul>
+      {warnings.length > 0 ? (
+        <ul role="alert" className="space-y-1 text-sm text-warning-strong">
+          {warnings.map((r) => (
+            <li key={r.row}>
+              Row {r.row + 1} ({r.name || 'no name'}): {r.errors[0]?.message}
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <Problems result={result} />
       <div className="flex flex-wrap gap-3">
-        <Link
-          href="/seller/products?status=DRAFT"
-          className={buttonClasses({ variant: 'primary' })}
-        >
-          View drafts
+        <Link href="/seller/products" className={buttonClasses({ variant: 'primary' })}>
+          View products
         </Link>
         <Button variant="neutral" onClick={onAgain}>
           Upload another file

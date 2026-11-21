@@ -162,7 +162,7 @@ export interface RatingProps {
   className?: string;
 }
 
-/** Read-only stars with partial fill. Filled stars use accent-strong (4.2:1 on surface). */
+/** Read-only stars with partial fill. Filled stars use accent-strong (4.7:1 on surface). */
 export function Rating({
   value,
   max = 5,

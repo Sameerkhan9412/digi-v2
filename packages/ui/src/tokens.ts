@@ -22,7 +22,7 @@ export const colors = {
   /** Logo orange: decorative highlights and large text only. */
   accent: '#EB6A0A',
   /** AA-safe orange: solid CTA buttons (Post Requirement, Get Best Price) with white labels. */
-  accentStrong: '#BF4E00',
+  accentStrong: '#B34700',
   /** Captions and placeholders. Darkened from the brief's #5B7480 (4.2:1) to pass AA. */
   muted: '#526B76',
   /** Borders of inputs, checkboxes and switches: 3.2:1 on surface (WCAG 1.4.11 non-text contrast). */

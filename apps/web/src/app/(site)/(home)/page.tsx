@@ -39,9 +39,11 @@ export default async function HomePage() {
         {APP_NAME}: {APP_TAGLINE}
       </h1>
 
-      {/* 1 hero slider + 2 action strip */}
-      <div className="mx-auto mt-6 grid max-w-7xl gap-5 px-4 lg:grid-cols-[1fr_20rem] lg:px-6">
-        <HeroSlider banners={home.banners} />
+      {/* 1 hero slider, full width */}
+      <HeroSlider banners={home.banners} />
+
+      {/* 2 action strip: the requirement form and Start Selling, below the banner */}
+      <div className="mx-auto mt-6 max-w-7xl px-4 lg:px-6">
         <ActionStrip
           viewer={user ? { name: user.name, email: user.email, phone: user.phone } : null}
         />

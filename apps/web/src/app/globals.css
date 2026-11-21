@@ -17,3 +17,40 @@
     }
   }
 }
+
+/* Route progress: a sweeping bar at the top, and the page content softly dims while a page or
+   filter loads. The short delay avoids a flicker on fast navigations. */
+.route-progress-bar {
+  transform-origin: left;
+  animation: route-progress 1.2s ease-in-out infinite;
+}
+
+@keyframes route-progress {
+  0% {
+    transform: translateX(-100%) scaleX(0.4);
+  }
+  50% {
+    transform: translateX(10%) scaleX(0.6);
+  }
+  100% {
+    transform: translateX(100%) scaleX(0.4);
+  }
+}
+
+#main {
+  transition: opacity 200ms ease-out;
+}
+
+html[data-navigating] #main {
+  opacity: 0.55;
+  transition-delay: 150ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-progress-bar {
+    animation: none;
+  }
+  html[data-navigating] #main {
+    opacity: 1;
+  }
+}

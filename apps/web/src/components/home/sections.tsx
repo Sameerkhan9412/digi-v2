@@ -80,7 +80,7 @@ function Section({
 export function ActionStrip({ viewer }: { viewer: QuickViewer | null }) {
   const t = useTranslations('Home');
   return (
-    <div className="grid gap-5 lg:grid-cols-1">
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <QuickRequirementForm viewer={viewer} />
       <div className="flex flex-col gap-2 rounded-card bg-surface p-5 shadow-neu-raised-sm">
         <span

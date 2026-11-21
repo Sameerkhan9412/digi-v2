@@ -54,14 +54,14 @@ export function HeroSlider({ banners }: { banners: Home['banners'] }) {
     <section
       aria-roledescription="carousel"
       aria-label="Highlights"
-      className="relative overflow-hidden rounded-card shadow-neu-raised"
+      className="relative overflow-hidden shadow-neu-raised"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       onFocus={() => setHovered(true)}
       onBlur={() => setHovered(false)}
     >
       <div
-        className="relative aspect-[16/10] w-full touch-pan-y sm:aspect-[21/9]"
+        className="relative aspect-[4/3] max-h-[34rem] w-full touch-pan-y sm:aspect-[21/9]"
         onPointerDown={onPointerDown}
         onPointerUp={onPointerUp}
       >
@@ -83,7 +83,7 @@ export function HeroSlider({ banners }: { banners: Home['banners'] }) {
               fill
               unoptimized
               priority={i === 0}
-              sizes="(min-width: 1280px) 1200px, 100vw"
+              sizes="100vw"
               className="object-cover"
             />
             <div className="absolute inset-x-0 bottom-0 p-4 sm:p-8">

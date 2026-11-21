@@ -34,13 +34,13 @@ export async function SiteHeader() {
   const apiUrl = getServerEnv().NEXT_PUBLIC_API_URL;
 
   return (
-    <header>
+    <header className="contents">
       <TopStrip currency={currency} />
       <StickyHeader>
         <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 lg:gap-4 lg:px-6">
           <Logo priority />
 
-          <NavbarSearch className="hidden flex-1 md:block" apiUrl={apiUrl} />
+          <NavbarSearch className="hidden min-w-0 flex-1 md:block" apiUrl={apiUrl} />
           <div className="flex-1 md:hidden" />
 
           <nav aria-label={t('primary')} className="hidden items-center gap-1 lg:flex">

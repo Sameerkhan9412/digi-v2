@@ -26,6 +26,7 @@ describe('WCAG AA guard-rails (ADR-0006)', () => {
     ['muted captions', colors.muted, s],
     ['brand-strong links', colors.brandStrong, s],
     ['danger-strong error text', colors.dangerStrong, s],
+    ['accent-strong text on the Sell outline button', colors.accentStrong, s],
     ['white on primary button', colors.white, colors.brandStrong],
     ['white on accent CTA button', colors.white, colors.accentStrong],
     ['white on danger button', colors.white, colors.dangerStrong],

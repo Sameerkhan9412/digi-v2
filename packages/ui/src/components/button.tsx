@@ -19,7 +19,7 @@ const variants: Record<ButtonVariant, string> = {
   neutral: `bg-surface text-navy ${lift}`,
   /** Solid green: primary actions. White on brand-strong = 5.4:1. */
   primary: `bg-brand-strong text-white ${lift}`,
-  /** Solid orange: main CTAs (Post Requirement, Get Best Price). White on accent-strong = 4.9:1. */
+  /** Solid orange: main CTAs (Post Requirement, Get Best Price). White on accent-strong = 5.5:1. */
   accent: `bg-accent-strong text-white ${lift}`,
   'accent-outline': `border-2 border-accent-strong bg-surface text-accent-strong ${lift}`,
   ghost: 'bg-transparent text-teal hover:bg-shadow-dark/40 active:shadow-neu-inset',

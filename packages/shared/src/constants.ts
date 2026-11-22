@@ -91,6 +91,11 @@ export const AUTH_RULES = {
   OTP_RESEND_SECONDS: 60,
   OTP_MAX_ATTEMPTS: 5,
   OTP_MAX_PER_HOUR: 5,
+  PASSWORD_MIN_LENGTH: 8,
+  PASSWORD_MAX_LENGTH: 128,
+  /** Wrong passwords in a row before password sign-in pauses (email code still works). */
+  PASSWORD_MAX_FAILURES: 5,
+  PASSWORD_LOCK_MINUTES: 15,
   ACCESS_TOKEN_TTL_SECONDS: 15 * 60,
   REFRESH_TOKEN_TTL_DAYS: 30,
   /** A just-rotated refresh token presented again within this window is a race, not theft. */

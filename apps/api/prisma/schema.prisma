@@ -182,19 +182,25 @@ enum CreditReason {
 // ───────────────────────────── users & auth ─────────────────────────────
 
 model User {
-  id            String    @id @default(cuid())
-  name          String?
-  email         String    @unique
-  emailVerified DateTime?
-  image         String?
+  id                String    @id @default(cuid())
+  name              String?
+  email             String    @unique
+  emailVerified     DateTime?
+  image             String?
   /// E.164, e.g. +919876543210. Stored, not verified (mobile OTP is Later).
-  phone         String?
-  role          Role      @default(BUYER)
-  isBlocked     Boolean   @default(false)
-  blockedReason String?
-  lastLoginAt   DateTime?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  phone             String?
+  role              Role      @default(BUYER)
+  isBlocked         Boolean   @default(false)
+  blockedReason     String?
+  lastLoginAt       DateTime?
+  /// scrypt hash ("scrypt$N$r$p$salt$hash"). Null = the user signs in with an email code or Google only.
+  passwordHash      String?
+  passwordUpdatedAt DateTime?
+  failedLoginCount  Int       @default(0)
+  /// Password sign-in is refused until this time after too many wrong passwords.
+  lockedUntil       DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   company                 Company?
   oauthAccounts           OAuthAccount[]
@@ -366,9 +372,9 @@ model Company {
   responseRate    Int?
 
   // White-label site (built in Phase 4, designed now).
-  subdomain        String?    @unique
-  customDomain     String?    @unique
-  domainVerifiedAt DateTime?
+  subdomain         String?    @unique
+  customDomain      String?    @unique
+  domainVerifiedAt  DateTime?
   /// Secret the seller publishes in a TXT record to prove they control customDomain (ADR-0019).
   domainToken       String?
   /// When the domain was connected; automatic DNS checks stop 3 days later.
@@ -376,10 +382,10 @@ model Company {
   domainCheckedAt   DateTime?
   /// Plain-language reason the last DNS check failed, shown to the seller.
   domainError       String?
-  themeId          String?
-  themeVersion     String?
-  themeConfig      Json?
-  siteStatus       SiteStatus @default(DRAFT)
+  themeId           String?
+  themeVersion      String?
+  themeConfig       Json?
+  siteStatus        SiteStatus @default(DRAFT)
 
   /// Weighted full-text vector (name A, city/state B, about C), maintained by a trigger.
   searchVector Unsupported("tsvector")?

@@ -14,6 +14,7 @@ export const meSelect = {
   image: true,
   role: true,
   isBlocked: true,
+  passwordHash: true,
   createdAt: true,
   company: { select: { id: true, name: true, slug: true, logo: true, isVerified: true } },
 } satisfies Prisma.UserSelect;
@@ -31,6 +32,7 @@ export function toMe(user: MeRecord): Me {
     role: user.role,
     company: user.company,
     profileComplete: Boolean(user.name && user.phone),
+    hasPassword: user.passwordHash !== null,
     createdAt: user.createdAt.toISOString(),
   };
 }

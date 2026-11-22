@@ -104,6 +104,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/password/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign in with email and password
+         * @description Only for accounts that have set a password (see PUT /auth/password). After 5 wrong passwords in a row password sign-in pauses for 15 minutes; the email code still works.
+         */
+        post: operations["signInWithPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set or change your password
+         * @description If the account has no password yet, just send newPassword. If it has one, currentPassword is required.
+         */
+        put: operations["setPassword"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/google": {
         parameters: {
             query?: never;
@@ -3352,6 +3392,7 @@ export interface components {
                     isVerified: boolean;
                 } | null;
                 profileComplete: boolean;
+                hasPassword: boolean;
                 /** Format: date-time */
                 createdAt: string;
             };
@@ -4218,6 +4259,7 @@ export interface components {
                 isVerified: boolean;
             } | null;
             profileComplete: boolean;
+            hasPassword: boolean;
             /** Format: date-time */
             createdAt: string;
         };
@@ -4409,6 +4451,16 @@ export interface components {
             total: number;
             page: number;
             pageCount: number;
+        };
+        PasswordLoginInput: {
+            email: string;
+            password: string;
+            deviceName?: string;
+            /**
+             * @default WEB
+             * @enum {string}
+             */
+            platform: "WEB" | "ANDROID";
         };
         PaymentRowList: {
             id: string;
@@ -5422,6 +5474,10 @@ export interface components {
                 type?: string;
             }[];
         };
+        SetPasswordInput: {
+            currentPassword?: string;
+            newPassword: string;
+        };
         SignUploadInput: {
             /** @enum {string} */
             purpose: "product" | "company" | "avatar" | "attachment" | "cms";
@@ -6294,6 +6350,110 @@ export interface operations {
             };
             /** @description OTP_TOO_MANY_ATTEMPTS / RATE_LIMITED */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    signInWithPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordLoginInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AuthSession"];
+                        meta: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description INVALID_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description ACCOUNT_BLOCKED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description PASSWORD_LOGIN_LOCKED (details[0].retryAfterSeconds) / RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    setPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetPasswordInput"];
+            };
+        };
+        responses: {
+            /** @description Password saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VALIDATION_FAILED / INVALID_CREDENTIALS (current password wrong) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED / ACCESS_TOKEN_EXPIRED */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -4,6 +4,7 @@ import { Avatar, DropdownMenu, type MenuItem } from '@digimart/ui';
 import {
   ChevronDown,
   ClipboardList,
+  KeyRound,
   LayoutDashboard,
   LogOut,
   ShieldCheck,
@@ -25,6 +26,7 @@ export function accountLinks(
       : { label: 'startSelling', href: '/seller/onboarding', icon: <Store /> },
     { label: 'myRequirements', href: '/buyer/requirements', icon: <ClipboardList /> },
     { label: 'profile', href: '/account/complete-profile', icon: <UserRound /> },
+    { label: 'security', href: '/account/security', icon: <KeyRound /> },
     ...(user.role === 'ADMIN'
       ? [{ label: 'adminPanel', href: '/admin', icon: <ShieldCheck /> }]
       : []),

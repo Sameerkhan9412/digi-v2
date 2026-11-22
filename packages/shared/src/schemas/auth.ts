@@ -32,6 +32,33 @@ export const otpVerifySchema = z.object({
 });
 export type OtpVerifyInput = z.input<typeof otpVerifySchema>;
 
+/** Rules for a NEW password. Sign-in only checks it is non-empty, so old passwords keep working. */
+export const newPasswordSchema = z
+  .string()
+  .min(AUTH_RULES.PASSWORD_MIN_LENGTH, {
+    error: `Use at least ${AUTH_RULES.PASSWORD_MIN_LENGTH} characters`,
+  })
+  .max(AUTH_RULES.PASSWORD_MAX_LENGTH, {
+    error: `Use at most ${AUTH_RULES.PASSWORD_MAX_LENGTH} characters`,
+  })
+  .refine((value) => /[A-Za-z]/.test(value) && /\d/.test(value), {
+    error: 'Include at least one letter and one number',
+  });
+
+export const passwordLoginSchema = z.object({
+  email: emailSchema,
+  password: z.string().min(1, { error: 'Enter your password' }).max(AUTH_RULES.PASSWORD_MAX_LENGTH),
+  ...deviceFields,
+});
+export type PasswordLoginInput = z.input<typeof passwordLoginSchema>;
+
+export const setPasswordSchema = z.object({
+  /** Required when the account already has a password. */
+  currentPassword: z.string().max(AUTH_RULES.PASSWORD_MAX_LENGTH).optional(),
+  newPassword: newPasswordSchema,
+});
+export type SetPasswordInput = z.input<typeof setPasswordSchema>;
+
 export const googleSignInSchema = z.object({
   /** Google ID token (JWT) from Google Identity Services (web) or Credential Manager (Android). */
   idToken: z.string().min(20).max(4096),
@@ -74,6 +101,8 @@ export const meSchema = z.object({
   company: companySummarySchema.nullable(),
   /** False until name and mobile are set: clients then ask for them. */
   profileComplete: z.boolean(),
+  /** True when a password is set, so the account can sign in with it as well as with a code. */
+  hasPassword: z.boolean(),
   createdAt: z.iso.datetime(),
 });
 export type Me = z.output<typeof meSchema>;

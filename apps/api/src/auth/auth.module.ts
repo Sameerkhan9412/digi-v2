@@ -5,6 +5,7 @@ import { AccessRevocationService } from './access-revocation.service';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { GoogleAuthLibraryVerifier, GoogleIdTokenVerifier } from './google-id-token.verifier';
+import { PasswordService } from './password.service';
 import { OtpService } from './otp.service';
 import { TokenService } from './token.service';
 
@@ -15,6 +16,7 @@ import { TokenService } from './token.service';
     AuthService,
     AccessRevocationService,
     OtpService,
+    PasswordService,
     TokenService,
     { provide: GoogleIdTokenVerifier, useClass: GoogleAuthLibraryVerifier },
   ],

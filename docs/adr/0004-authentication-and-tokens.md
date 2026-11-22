@@ -44,3 +44,21 @@ These refine the decision above. They do not change it.
 4. **OTP rows** are superseded rather than deleted: a new code sets the previous unused code's `expiresAt` to now. Only the newest unused code is checked, and attempts count against that code.
 5. **Web BFF.** Route handlers `/api/auth/{otp/request, otp/verify, google, logout}` and `/api/account/profile` validate input with the shared Zod schemas, check `Origin`, call the API, and set or clear the `dm_at` / `dm_rt` cookies. The browser never sees a token. `middleware.ts` refreshes an access token that is expired or within 30 s of expiry, passes the new cookie to server components in the same request, and redirects signed-out users away from `/seller`, `/buyer`, `/admin`, `/messages` and `/account`.
 6. **Open item:** per-IP rate limits on BFF-proxied calls see the web server's IP unless the API trusts it as a proxy. Before launch, run the web→API hop through the gateway, or set `TRUST_PROXY_HOPS` so the forwarded client IP is used (Phase 2 deploy work).
+
+## Addendum: optional password sign-in (2026-11-22)
+
+Email codes and Google stay the default and the only way to create an account. A signed-in user
+can add a password (`PUT /auth/password`) and from then on sign in with either
+(`POST /auth/password/login`). The result is the same token pair, so nothing downstream changes.
+
+- **Hashing:** Node's built-in `scrypt` (N=2^15, r=8, p=1, 16-byte salt), stored as
+  `scrypt$N$r$p$salt$hash` so the cost can be raised later. No new dependency.
+- **Enumeration:** an unknown email, a code-only account and a wrong password all return the same
+  `INVALID_CREDENTIALS` and burn the same CPU (decoy hash).
+- **Brute force:** 5 requests a minute per IP, and after 5 wrong passwords in a row password
+  sign-in pauses for 15 minutes (`PASSWORD_LOGIN_LOCKED`). The email code is not affected, so a
+  locked user, or one who forgot the password, is never shut out. "Forgot password" is simply
+  "sign in with a code, then set a new one".
+- **Changing it** needs the current password. Setting the first one needs only a valid session.
+- **Not done:** changing the password does not sign out other devices; a "Log out of all devices"
+  button covers that today.

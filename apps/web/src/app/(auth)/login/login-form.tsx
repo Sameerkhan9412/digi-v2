@@ -2,7 +2,7 @@
 
 import { AUTH_RULES, emailSchema, type Me } from '@digimart/shared';
 import { Button, Input, OtpInput, useToast } from '@digimart/ui';
-import { Mail } from 'lucide-react';
+import { KeyRound, Mail } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { GoogleSignInButton } from './google-button';
@@ -45,6 +45,9 @@ export function LoginForm({
   const router = useRouter();
   const toast = useToast();
   const [step, setStep] = useState<'email' | 'code'>('email');
+  const [mode, setMode] = useState<'code' | 'password'>('code');
+  const [password, setPassword] = useState('');
+  const [passwordError, setPasswordError] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [emailError, setEmailError] = useState<string | null>(null);
   const [code, setCode] = useState('');
@@ -105,6 +108,33 @@ export function LoginForm({
     }
   };
 
+  const onPasswordSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    const parsed = emailSchema.safeParse(email);
+    if (!parsed.success) {
+      setEmailError(parsed.error.issues[0]?.message ?? 'Enter a valid email address');
+      return;
+    }
+    if (!password) {
+      setPasswordError('Enter your password');
+      return;
+    }
+    setEmailError(null);
+    setPasswordError(null);
+    setPending(true);
+    const result = await postJson<{ user: Me; isNewUser: boolean }>('/api/auth/password/login', {
+      email: parsed.data,
+      password,
+    });
+    setPending(false);
+    if (result.ok) {
+      finish(result.data.user, false);
+      return;
+    }
+    setPassword('');
+    setPasswordError(result.error?.message ?? 'Could not sign you in.');
+  };
+
   const verify = async (value: string) => {
     if (value.length !== AUTH_RULES.OTP_LENGTH || pending) return;
     setPending(true);
@@ -154,8 +184,41 @@ export function LoginForm({
             </>
           ) : null}
 
+          <div
+            role="group"
+            aria-label="Sign-in method"
+            className="grid grid-cols-2 gap-1 rounded-btn bg-surface p-1 shadow-neu-inset"
+          >
+            {(
+              [
+                ['code', 'Email code'],
+                ['password', 'Password'],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={mode === value}
+                onClick={() => {
+                  setMode(value);
+                  setEmailError(null);
+                  setPasswordError(null);
+                }}
+                className={
+                  mode === value
+                    ? 'h-10 rounded-btn bg-surface text-sm font-semibold text-navy shadow-neu-raised-sm'
+                    : 'h-10 rounded-btn text-sm font-medium text-teal hover:text-navy'
+                }
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
           <form
-            onSubmit={(event) => void onEmailSubmit(event)}
+            onSubmit={(event) =>
+              void (mode === 'code' ? onEmailSubmit(event) : onPasswordSubmit(event))
+            }
             noValidate
             className="flex flex-col gap-4"
           >
@@ -163,7 +226,7 @@ export function LoginForm({
               label="Email address"
               name="email"
               type="email"
-              autoComplete="email"
+              autoComplete={mode === 'password' ? 'username' : 'email'}
               inputMode="email"
               required
               autoFocus={!googleClientId}
@@ -172,18 +235,46 @@ export function LoginForm({
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               error={emailError}
-              hint="We'll email you a 6-digit code. No password needed."
+              hint={
+                mode === 'code' ? "We'll email you a 6-digit code. No password needed." : undefined
+              }
             />
+            {mode === 'password' ? (
+              <Input
+                label="Password"
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                required
+                leftIcon={<KeyRound />}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                error={passwordError}
+                hint="No password yet? Sign in with an email code, then set one in Account security."
+              />
+            ) : null}
             <Button
               type="submit"
               variant="primary"
               size="lg"
               fullWidth
               loading={pending}
-              loadingLabel="Sending code"
+              loadingLabel={mode === 'code' ? 'Sending code' : 'Signing in'}
             >
-              Continue
+              {mode === 'code' ? 'Continue' : 'Sign in'}
             </Button>
+            {mode === 'password' ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('code');
+                  setPasswordError(null);
+                }}
+                className="self-center text-sm font-medium text-teal underline-offset-4 hover:underline"
+              >
+                Forgot password? Email me a code instead
+              </button>
+            ) : null}
           </form>
         </>
       ) : (

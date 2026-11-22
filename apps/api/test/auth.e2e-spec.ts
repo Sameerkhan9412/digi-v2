@@ -38,6 +38,7 @@ interface Session {
     role: string;
     profileComplete: boolean;
     emailVerified: boolean;
+    hasPassword: boolean;
   };
 }
 
@@ -184,6 +185,140 @@ describe('Auth (e2e)', () => {
         })
         .expect(403);
       expect(res.body.error.code).toBe('ACCOUNT_BLOCKED');
+    });
+  });
+
+  describe('password sign-in', () => {
+    const PASSWORD = 'Spice-Route-42';
+
+    async function withPassword(email: string): Promise<Session> {
+      const session = await signIn(email);
+      await http()
+        .put('/api/v1/auth/password')
+        .set('Authorization', `Bearer ${session.accessToken}`)
+        .send({ newPassword: PASSWORD })
+        .expect(204);
+      return session;
+    }
+
+    const login = (email: string, password: string) =>
+      http().post('/api/v1/auth/password/login').send({ email, password });
+
+    it('lets a user set a password after an email-code sign-in, then sign in with it', async () => {
+      const first = await signIn('priya.sharma@buyer.example');
+      expect(first.user.hasPassword).toBe(false);
+      await withPasswordFor(first);
+      const res = await login('Priya.Sharma@Buyer.Example', PASSWORD).expect(200);
+      const data = (res.body as { data: Session & { user: { hasPassword: boolean } } }).data;
+      expect(data.user.email).toBe('priya.sharma@buyer.example');
+      expect(data.user.hasPassword).toBe(true);
+      expect(data.accessToken).toBeTruthy();
+      await http()
+        .get('/api/v1/auth/me')
+        .set('Authorization', `Bearer ${data.accessToken}`)
+        .expect(200);
+    });
+
+    async function withPasswordFor(session: Session): Promise<void> {
+      await http()
+        .put('/api/v1/auth/password')
+        .set('Authorization', `Bearer ${session.accessToken}`)
+        .send({ newPassword: PASSWORD })
+        .expect(204);
+    }
+
+    it('gives the same answer for a wrong password, an unknown email and a code-only account', async () => {
+      await withPassword('priya.sharma@buyer.example');
+      await signIn('codeonly@buyer.example');
+      const codes: string[] = [];
+      for (const [email, password] of [
+        ['priya.sharma@buyer.example', 'wrong-Password-1'],
+        ['nobody@buyer.example', PASSWORD],
+        ['codeonly@buyer.example', PASSWORD],
+      ] as const) {
+        const res = await login(email, password).expect(401);
+        const body = res.body as { error: { code: string; message: string } };
+        codes.push(`${body.error.code}|${body.error.message}`);
+      }
+      expect(new Set(codes).size).toBe(1);
+      expect(codes[0]).toContain('INVALID_CREDENTIALS');
+    });
+
+    it('pauses password sign-in after 5 wrong passwords but email codes still work', async () => {
+      await withPassword('priya.sharma@buyer.example');
+      for (let i = 0; i < AUTH_RULES.PASSWORD_MAX_FAILURES; i += 1) {
+        await login('priya.sharma@buyer.example', 'wrong-Password-1').expect(401);
+      }
+      const locked = await login('priya.sharma@buyer.example', PASSWORD).expect(429);
+      const body = locked.body as {
+        error: { code: string; details: { retryAfterSeconds: number }[] };
+      };
+      expect(body.error.code).toBe('PASSWORD_LOGIN_LOCKED');
+      expect(body.error.details[0]?.retryAfterSeconds).toBeGreaterThan(0);
+
+      await ageOtps(120);
+      await signIn('priya.sharma@buyer.example');
+
+      await ctx.prisma.user.update({
+        where: { email: 'priya.sharma@buyer.example' },
+        data: { lockedUntil: new Date(Date.now() - 1000) },
+      });
+      await login('priya.sharma@buyer.example', PASSWORD).expect(200);
+    });
+
+    it('requires the current password to change it, and never stores plain text', async () => {
+      const session = await withPassword('priya.sharma@buyer.example');
+      const auth = { Authorization: `Bearer ${session.accessToken}` };
+      await http()
+        .put('/api/v1/auth/password')
+        .set(auth)
+        .send({ newPassword: 'Another-Pass-9' })
+        .expect(400);
+      await http()
+        .put('/api/v1/auth/password')
+        .set(auth)
+        .send({ currentPassword: 'wrong-Password-1', newPassword: 'Another-Pass-9' })
+        .expect(400);
+      await http()
+        .put('/api/v1/auth/password')
+        .set(auth)
+        .send({ currentPassword: PASSWORD, newPassword: 'Another-Pass-9' })
+        .expect(204);
+      await login('priya.sharma@buyer.example', PASSWORD).expect(401);
+      await login('priya.sharma@buyer.example', 'Another-Pass-9').expect(200);
+
+      const row = await ctx.prisma.user.findUniqueOrThrow({
+        where: { email: 'priya.sharma@buyer.example' },
+        select: { passwordHash: true },
+      });
+      expect(row.passwordHash).toMatch(/^scrypt\$/);
+      expect(row.passwordHash).not.toContain('Another-Pass-9');
+    });
+
+    it('rejects weak new passwords and unauthenticated changes', async () => {
+      const session = await signIn('priya.sharma@buyer.example');
+      const auth = { Authorization: `Bearer ${session.accessToken}` };
+      await http()
+        .put('/api/v1/auth/password')
+        .set(auth)
+        .send({ newPassword: 'short1' })
+        .expect(400);
+      await http()
+        .put('/api/v1/auth/password')
+        .set(auth)
+        .send({ newPassword: 'onlyletterspassword' })
+        .expect(400);
+      await http().put('/api/v1/auth/password').send({ newPassword: PASSWORD }).expect(401);
+    });
+
+    it('refuses blocked accounts', async () => {
+      await withPassword('priya.sharma@buyer.example');
+      await ctx.prisma.user.update({
+        where: { email: 'priya.sharma@buyer.example' },
+        data: { isBlocked: true },
+      });
+      const res = await login('priya.sharma@buyer.example', PASSWORD).expect(403);
+      expect((res.body as { error: { code: string } }).error.code).toBe('ACCOUNT_BLOCKED');
     });
   });
 

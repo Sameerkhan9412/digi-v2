@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Post, Put } from '@nestjs/common';
 import {
   authSessionSchema,
   googleSignInSchema,
@@ -7,6 +7,8 @@ import {
   otpRequestResultSchema,
   otpRequestSchema,
   otpVerifySchema,
+  passwordLoginSchema,
+  setPasswordSchema,
   refreshTokenSchema,
   tokenPairSchema,
   type AuthSession,
@@ -88,6 +90,64 @@ export class AuthController {
       deviceName: body.deviceName ?? null,
       platform: body.platform,
     });
+  }
+
+  @Public()
+  @Post('password/login')
+  @HttpCode(HttpStatus.OK)
+  @Throttle(STRICT)
+  @ApiOperation({
+    operationId: 'signInWithPassword',
+    summary: 'Sign in with email and password',
+    description:
+      'Only for accounts that have set a password (see PUT /auth/password). After 5 wrong passwords in a row password sign-in pauses for 15 minutes; the email code still works.',
+  })
+  @ApiZodBody('PasswordLoginInput', passwordLoginSchema)
+  @ApiOkEnvelope({ name: 'AuthSession', schema: authSessionSchema })
+  @ApiErrorResponses(
+    { status: 400, description: 'VALIDATION_FAILED' },
+    { status: 401, description: 'INVALID_CREDENTIALS' },
+    { status: 403, description: 'ACCOUNT_BLOCKED' },
+    {
+      status: 429,
+      description: 'PASSWORD_LOGIN_LOCKED (details[0].retryAfterSeconds) / RATE_LIMITED',
+    },
+  )
+  passwordLogin(
+    @Body(new ZodValidationPipe(passwordLoginSchema)) body: z.output<typeof passwordLoginSchema>,
+    @Client() client: ClientContext,
+  ): Promise<AuthSession> {
+    return this.auth.signInWithPassword(body.email, body.password, {
+      ...client,
+      deviceName: body.deviceName ?? null,
+      platform: body.platform,
+    });
+  }
+
+  @Put('password')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Throttle(STRICT)
+  @ApiBearerAuth('accessToken')
+  @ApiOperation({
+    operationId: 'setPassword',
+    summary: 'Set or change your password',
+    description:
+      'If the account has no password yet, just send newPassword. If it has one, currentPassword is required.',
+  })
+  @ApiZodBody('SetPasswordInput', setPasswordSchema)
+  @ApiNoContentResponse({ description: 'Password saved' })
+  @ApiErrorResponses(
+    {
+      status: 400,
+      description: 'VALIDATION_FAILED / INVALID_CREDENTIALS (current password wrong)',
+    },
+    { status: 401, description: 'UNAUTHENTICATED / ACCESS_TOKEN_EXPIRED' },
+  )
+  async setPassword(
+    @Body(new ZodValidationPipe(setPasswordSchema)) body: z.output<typeof setPasswordSchema>,
+    @CurrentUser() user: AuthUser,
+  ): Promise<void> {
+    await this.auth.setPassword(user.id, body);
   }
 
   @Public()

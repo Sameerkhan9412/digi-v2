@@ -1,5 +1,6 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import {
+  AUTH_RULES,
   type AuthSession,
   ERROR_CODES,
   type Me,
@@ -13,6 +14,7 @@ import { type MeRecord, toMe, UsersService } from '../users/users.service';
 import { type ClientContext, type DeviceInfo } from './auth.types';
 import { GoogleIdTokenVerifier } from './google-id-token.verifier';
 import { OtpService } from './otp.service';
+import { PasswordService } from './password.service';
 import { TokenService } from './token.service';
 
 @Injectable()
@@ -25,6 +27,7 @@ export class AuthService {
     private readonly otp: OtpService,
     private readonly tokens: TokenService,
     private readonly google: GoogleIdTokenVerifier,
+    private readonly passwords: PasswordService,
   ) {}
 
   requestOtp(email: string, client: ClientContext): Promise<OtpRequestResult> {
@@ -37,6 +40,97 @@ export class AuthService {
       emailVerified: new Date(),
     });
     return this.startSession(user, created, device, { emailVerified: new Date() }, 'otp');
+  }
+
+  async signInWithPassword(
+    email: string,
+    password: string,
+    device: DeviceInfo,
+  ): Promise<AuthSession> {
+    const found = await this.prisma.user.findUnique({
+      where: { email },
+      select: { id: true, passwordHash: true, failedLoginCount: true, lockedUntil: true },
+    });
+    const invalid = () =>
+      new AppException(
+        ERROR_CODES.INVALID_CREDENTIALS,
+        'Email or password is incorrect. You can also sign in with an email code.',
+        HttpStatus.UNAUTHORIZED,
+      );
+
+    if (!found?.passwordHash) {
+      // Unknown email, or an account that only uses codes: same answer, same timing.
+      await this.passwords.verifyDecoy(password);
+      throw invalid();
+    }
+
+    const now = new Date();
+    if (found.lockedUntil && found.lockedUntil > now) {
+      const retryAfterSeconds = Math.ceil((found.lockedUntil.getTime() - now.getTime()) / 1000);
+      throw new AppException(
+        ERROR_CODES.PASSWORD_LOGIN_LOCKED,
+        'Too many wrong passwords. Sign in with an email code, or try again later.',
+        HttpStatus.TOO_MANY_REQUESTS,
+        [{ retryAfterSeconds }],
+      );
+    }
+
+    if (!(await this.passwords.verify(password, found.passwordHash))) {
+      const failures = found.failedLoginCount + 1;
+      const lock = failures >= AUTH_RULES.PASSWORD_MAX_FAILURES;
+      await this.prisma.user.update({
+        where: { id: found.id },
+        data: {
+          failedLoginCount: lock ? 0 : failures,
+          lockedUntil: lock
+            ? new Date(now.getTime() + AUTH_RULES.PASSWORD_LOCK_MINUTES * 60_000)
+            : null,
+        },
+      });
+      throw invalid();
+    }
+
+    if (found.failedLoginCount > 0 || found.lockedUntil) {
+      await this.prisma.user.update({
+        where: { id: found.id },
+        data: { failedLoginCount: 0, lockedUntil: null },
+      });
+    }
+    const user = await this.users.findById(found.id);
+    return this.startSession(user, false, device, {}, 'password');
+  }
+
+  /** Set a password (signed in by code or Google), or change it by proving the current one. */
+  async setPassword(
+    userId: string,
+    input: { currentPassword?: string; newPassword: string },
+  ): Promise<void> {
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { passwordHash: true },
+    });
+    if (user.passwordHash) {
+      const ok =
+        input.currentPassword !== undefined &&
+        (await this.passwords.verify(input.currentPassword, user.passwordHash));
+      if (!ok) {
+        throw new AppException(
+          ERROR_CODES.INVALID_CREDENTIALS,
+          'Your current password is incorrect.',
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+    }
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        passwordHash: await this.passwords.hash(input.newPassword),
+        passwordUpdatedAt: new Date(),
+        failedLoginCount: 0,
+        lockedUntil: null,
+      },
+    });
+    this.logger.log({ userId, changed: Boolean(user.passwordHash) }, 'Password set');
   }
 
   async signInWithGoogle(idToken: string, device: DeviceInfo): Promise<AuthSession> {
@@ -128,7 +222,7 @@ export class AuthService {
     isNewUser: boolean,
     device: DeviceInfo,
     fill: { emailVerified?: Date; name?: string | null; image?: string | null },
-    method: 'otp' | 'google',
+    method: 'otp' | 'google' | 'password',
   ): Promise<AuthSession> {
     if (user.isBlocked) {
       throw new AppException(

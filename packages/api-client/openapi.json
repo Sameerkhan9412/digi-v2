@@ -296,6 +296,143 @@
         ]
       }
     },
+    "/api/v1/auth/password/login": {
+      "post": {
+        "description": "Only for accounts that have set a password (see PUT /auth/password). After 5 wrong passwords in a row password sign-in pauses for 15 minutes; the email code still works.",
+        "operationId": "signInWithPassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordLoginInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AuthSession"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "INVALID_CREDENTIALS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACCOUNT_BLOCKED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "PASSWORD_LOGIN_LOCKED (details[0].retryAfterSeconds) / RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Sign in with email and password",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/password": {
+      "put": {
+        "description": "If the account has no password yet, just send newPassword. If it has one, currentPassword is required.",
+        "operationId": "setPassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPasswordInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Password saved"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED / INVALID_CREDENTIALS (current password wrong)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED / ACCESS_TOKEN_EXPIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessToken": []
+          }
+        ],
+        "summary": "Set or change your password",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v1/auth/google": {
       "post": {
         "description": "Send the ID token from Google Identity Services (web) or Credential Manager (Android). Accounts are linked by verified email.",
@@ -16033,6 +16170,9 @@
               "profileComplete": {
                 "type": "boolean"
               },
+              "hasPassword": {
+                "type": "boolean"
+              },
               "createdAt": {
                 "type": "string",
                 "format": "date-time",
@@ -16049,6 +16189,7 @@
               "role",
               "company",
               "profileComplete",
+              "hasPassword",
               "createdAt"
             ],
             "additionalProperties": false
@@ -19942,6 +20083,9 @@
           "profileComplete": {
             "type": "boolean"
           },
+          "hasPassword": {
+            "type": "boolean"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -19958,6 +20102,7 @@
           "role",
           "company",
           "profileComplete",
+          "hasPassword",
           "createdAt"
         ],
         "additionalProperties": false
@@ -20805,6 +20950,37 @@
           "pageCount"
         ],
         "additionalProperties": false
+      },
+      "PasswordLoginInput": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "deviceName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "platform": {
+            "default": "WEB",
+            "type": "string",
+            "enum": [
+              "WEB",
+              "ANDROID"
+            ]
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ]
       },
       "PaymentRowList": {
         "type": "array",
@@ -25362,6 +25538,23 @@
         },
         "required": [
           "body"
+        ]
+      },
+      "SetPasswordInput": {
+        "type": "object",
+        "properties": {
+          "currentPassword": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "newPassword": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "newPassword"
         ]
       },
       "SignUploadInput": {

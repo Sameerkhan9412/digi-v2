@@ -33,7 +33,7 @@ const NAV: DashboardNavItem[] = [
 /** Buyer dashboard shell (middleware already requires sign-in for /buyer). */
 export default function BuyerLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="mx-auto grid max-w-7xl gap-6 px-4 py-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:px-6">
+    <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)] gap-6 px-4 py-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:px-6">
       <aside className="lg:sticky lg:top-40 lg:self-start">
         <DashboardNav
           title="My Dashboard"

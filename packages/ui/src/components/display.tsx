@@ -367,7 +367,12 @@ export function Table({
   children: ReactNode;
 }) {
   return (
-    <div className={cn('w-full overflow-x-auto rounded-card border border-shadow-dark', className)}>
+    <div
+      className={cn(
+        'relative w-full overflow-x-auto rounded-card border border-shadow-dark',
+        className,
+      )}
+    >
       <table className="w-full border-collapse text-left text-sm">
         {caption ? <caption className="sr-only">{caption}</caption> : null}
         {children}

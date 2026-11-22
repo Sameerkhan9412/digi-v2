@@ -44,7 +44,7 @@ const NAV: DashboardNavItem[] = [
  */
 export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="mx-auto grid max-w-7xl gap-6 px-4 py-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:px-6">
+    <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)] gap-6 px-4 py-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:px-6">
       <aside className="lg:sticky lg:top-40 lg:self-start">
         <DashboardNav title="Admin Panel" items={NAV} />
       </aside>

@@ -163,7 +163,7 @@ export function ListingSkeleton({ chips = false }: { chips?: boolean }) {
     <>
       <HeadingSkeleton />
       {chips ? <ChipsSkeleton /> : <Skeleton className="h-11 w-full max-w-md rounded-full" />}
-      <div className="grid gap-6 lg:grid-cols-[16rem_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[16rem_minmax(0,1fr)]">
         <FiltersSkeleton />
         <div className="flex flex-col gap-4">
           <div className="flex items-center justify-between gap-3">

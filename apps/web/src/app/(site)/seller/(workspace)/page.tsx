@@ -156,7 +156,7 @@ export default async function SellerOverviewPage() {
         />
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <section aria-labelledby="latest-enquiries">
           <div className="mb-3 flex items-end justify-between gap-3">
             <h2 id="latest-enquiries" className="text-lg font-semibold">

@@ -11,6 +11,7 @@ import {
   MessageSquare,
   Search,
   Store,
+  UserPlus,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
@@ -55,13 +56,22 @@ export function MobileNav({
       <Drawer open={open} onClose={() => setOpen(false)} title={t('menu')} side="left">
         <nav aria-label={t('main')} className="flex flex-col gap-1">
           {!user ? (
-            <Link
-              href={loginHref}
-              className={buttonClasses({ variant: 'primary', fullWidth: true, className: 'mb-3' })}
-            >
-              <LogIn aria-hidden="true" className="size-4" />
-              {t('signIn')}
-            </Link>
+            <div className="mb-3 grid grid-cols-2 gap-2">
+              <Link
+                href={loginHref}
+                className={buttonClasses({ variant: 'neutral', fullWidth: true })}
+              >
+                <LogIn aria-hidden="true" className="size-4" />
+                {t('signIn')}
+              </Link>
+              <Link
+                href="/signup"
+                className={buttonClasses({ variant: 'primary', fullWidth: true })}
+              >
+                <UserPlus aria-hidden="true" className="size-4" />
+                {t('signUp')}
+              </Link>
+            </div>
           ) : null}
           <Link href="/categories" className={linkClass}>
             <LayoutGrid aria-hidden="true" />

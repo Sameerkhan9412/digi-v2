@@ -74,12 +74,15 @@ export async function SiteHeader() {
                 <AccountMenu user={user} />
               </div>
             ) : (
-              <div className="hidden lg:block">
+              <div className="hidden items-center gap-2 lg:flex">
                 <Link
                   href={loginHref}
-                  className={buttonClasses({ variant: 'primary', size: 'sm' })}
+                  className={buttonClasses({ variant: 'neutral', size: 'sm' })}
                 >
                   {t('signIn')}
+                </Link>
+                <Link href="/signup" className={buttonClasses({ variant: 'primary', size: 'sm' })}>
+                  {t('signUp')}
                 </Link>
               </div>
             )}

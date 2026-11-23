@@ -9,7 +9,13 @@ export const metadata: Metadata = {
 };
 
 /** `/seller/onboarding`: signed-in users without a company (middleware handles the rest). */
-export default async function SellerOnboardingPage() {
+export default async function SellerOnboardingPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = await searchParams;
+  const companyName = typeof params.company === 'string' ? params.company.trim().slice(0, 120) : '';
   const user = await getCurrentUser();
   if (!user) redirect('/login?callbackUrl=%2Fseller%2Fonboarding');
   if (user.company) redirect('/seller');
@@ -23,7 +29,12 @@ export default async function SellerOnboardingPage() {
       </p>
       <div className="mt-6">
         <OnboardingWizard
-          defaults={{ contactPerson: user.name ?? '', email: user.email, phone: user.phone ?? '' }}
+          defaults={{
+            name: companyName,
+            contactPerson: user.name ?? '',
+            email: user.email,
+            phone: user.phone ?? '',
+          }}
         />
       </div>
     </div>

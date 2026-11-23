@@ -1,5 +1,6 @@
 import { APP_NAME } from '@digimart/shared';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth/session';
 import { getServerEnv } from '@/lib/env';
@@ -42,6 +43,19 @@ export default async function LoginPage({
         callbackUrl={callbackUrl}
         googleClientId={getServerEnv().NEXT_PUBLIC_GOOGLE_CLIENT_ID}
       />
+      <p className="mt-5 text-center text-sm text-teal">
+        New to {APP_NAME}?{' '}
+        <Link
+          href={
+            callbackUrl === '/'
+              ? '/signup'
+              : `/signup?callbackUrl=${encodeURIComponent(callbackUrl)}`
+          }
+          className="font-semibold text-brand-strong hover:underline"
+        >
+          Create a free account
+        </Link>
+      </p>
     </div>
   );
 }

@@ -188,14 +188,18 @@ export function TrendingCategories({ categories }: { categories: Home['trendingC
 
 /* 5 ─ Browse by category (stacked rows) */
 
+/** The homepage shows this many categories; "All categories" lists the rest. */
+const HOME_BROWSE_LIMIT = 12;
+
 export function BrowseCategories({ categories }: { categories: Home['browseCategories'] }) {
   const t = useTranslations('Home');
   if (categories.length === 0) return null;
+  const shown = categories.slice(0, HOME_BROWSE_LIMIT);
   return (
     <Section id="browse">
       <SectionHeading id="browse" title={t('browse')} />
       <ul className="grid gap-5 md:grid-cols-2">
-        {categories.map((category) => (
+        {shown.map((category) => (
           <li
             key={category.id}
             className="flex gap-4 rounded-card bg-surface p-4 shadow-neu-raised-sm"
@@ -245,6 +249,13 @@ export function BrowseCategories({ categories }: { categories: Home['browseCateg
           </li>
         ))}
       </ul>
+      {categories.length > shown.length ? (
+        <div className="mt-6 flex justify-center">
+          <Link href="/categories" className={buttonClasses({ variant: 'primary', size: 'lg' })}>
+            {t('browseAll', { count: categories.length })}
+          </Link>
+        </div>
+      ) : null}
     </Section>
   );
 }

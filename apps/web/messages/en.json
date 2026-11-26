@@ -71,6 +71,7 @@
   "Home": {
     "trending": "Trending categories",
     "browse": "Browse by category",
+    "browseAll": "View all {count} categories",
     "featured": "Featured products",
     "buyLeads": "Latest buy leads",
     "exporters": "Top exporters and verified suppliers",

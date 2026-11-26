@@ -19,6 +19,7 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
+    "db:categories": "tsx prisma/add-categories.ts",
     "db:seed:prod": "node dist/seed/prisma/seed.js",
     "db:studio": "prisma studio",
     "admin:create": "tsx src/cli/create-admin.ts",

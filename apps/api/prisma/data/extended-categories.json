@@ -1,0 +1,680 @@
+{
+  "_note": "Broad B2B category tree for Digimart 360, written from general industry groupings (not copied from any marketplace). Two levels: parent categories and the subcategories products are listed in. Applied by prisma/add-categories.ts, which is safe to run more than once.",
+  "parents": [
+    {
+      "slug": "industrial-machinery",
+      "name": "Industrial Machinery",
+      "extend": true,
+      "children": [
+        "Textile Machinery",
+        "Printing Machinery",
+        "Plastic Processing Machinery",
+        "Woodworking Machinery",
+        "Construction Machinery",
+        "Welding Machines",
+        "Compressors & Blowers",
+        "Material Handling Equipment",
+        "Boilers & Heat Exchangers",
+        "Industrial Robots & Automation",
+        "Machine Tools",
+        "Mining Machinery",
+        "Packaging Lines"
+      ]
+    },
+    {
+      "slug": "textiles-and-apparel",
+      "name": "Textiles & Apparel",
+      "extend": true,
+      "children": [
+        "Silk Fabrics",
+        "Synthetic Fabrics",
+        "Denim & Jeans",
+        "Men's Wear",
+        "Women's Wear",
+        "Kids' Wear",
+        "T-Shirts & Knitwear",
+        "Uniforms & Workwear",
+        "Hosiery & Innerwear",
+        "Woollen Garments",
+        "Embroidery & Lace",
+        "Technical Textiles",
+        "Ethnic & Festive Wear"
+      ]
+    },
+    {
+      "slug": "building-and-construction",
+      "name": "Building & Construction",
+      "extend": true,
+      "children": [
+        "Bricks & Blocks",
+        "Plywood & Boards",
+        "Doors & Windows",
+        "Roofing Sheets",
+        "Glass & Glazing",
+        "Steel Structures",
+        "Pipes & Fittings",
+        "Flooring Materials",
+        "False Ceiling & Partitions",
+        "Waterproofing Products",
+        "Construction Chemicals",
+        "Scaffolding & Shuttering",
+        "Stones & Granite"
+      ]
+    },
+    {
+      "slug": "electronics-and-electrical",
+      "name": "Electronics & Electrical",
+      "extend": true,
+      "children": [
+        "Transformers",
+        "Electric Motors",
+        "Switches & Sockets",
+        "Wiring Accessories",
+        "Generators & Gensets",
+        "UPS & Stabilizers",
+        "Electronic Components",
+        "Circuit Boards",
+        "CCTV & Surveillance Cameras",
+        "Home Appliances",
+        "Fans & Coolers",
+        "Meters & Instruments"
+      ]
+    },
+    {
+      "slug": "food-and-agriculture",
+      "name": "Food & Agriculture",
+      "extend": true,
+      "children": [
+        "Fresh Fruits",
+        "Fresh Vegetables",
+        "Edible Oils",
+        "Sugar & Jaggery",
+        "Flour & Atta",
+        "Snacks & Namkeen",
+        "Bakery & Confectionery",
+        "Dairy Products",
+        "Beverages & Juices",
+        "Frozen Foods",
+        "Pickles & Sauces",
+        "Seeds & Saplings",
+        "Fertilizers & Pesticides",
+        "Farm Equipment",
+        "Animal Feed",
+        "Seafood & Meat"
+      ]
+    },
+    {
+      "slug": "chemicals-and-plastics",
+      "name": "Chemicals & Plastics",
+      "extend": true,
+      "children": [
+        "Solvents",
+        "Adhesives & Sealants",
+        "Rubber Products",
+        "Plastic Films & Sheets",
+        "Plastic Containers",
+        "PVC & HDPE Pipes",
+        "Pigments & Colorants",
+        "Petrochemicals",
+        "Lubricants & Oils",
+        "Agrochemicals",
+        "Specialty Chemicals"
+      ]
+    },
+    {
+      "slug": "healthcare-and-medical",
+      "name": "Healthcare & Medical",
+      "extend": true,
+      "children": [
+        "Diagnostic Equipment",
+        "Hospital Furniture",
+        "Disposable Medical Products",
+        "Dental Supplies",
+        "Orthopaedic Supports",
+        "Personal Protective Equipment",
+        "Physiotherapy Equipment",
+        "Medical Consumables",
+        "Nutrition & Supplements",
+        "Mobility Aids"
+      ]
+    },
+    {
+      "slug": "packaging-and-paper",
+      "name": "Packaging & Paper",
+      "extend": true,
+      "children": [
+        "Plastic Packaging",
+        "Glass Bottles & Jars",
+        "Metal Cans & Containers",
+        "Labels & Stickers",
+        "Packaging Tapes",
+        "Cartons & Folding Boxes",
+        "Jute & Woven Bags",
+        "Paper & Paperboard",
+        "Wrapping Materials",
+        "Pallets & Crates"
+      ]
+    },
+    {
+      "slug": "handicrafts-and-home-decor",
+      "name": "Handicrafts & Home Decor",
+      "extend": true,
+      "children": [
+        "Wall Decor",
+        "Candles & Aromas",
+        "Metal Crafts",
+        "Terracotta & Clay Crafts",
+        "Wooden Handicrafts",
+        "Festival Decor",
+        "Idols & Religious Items",
+        "Artificial Flowers",
+        "Photo Frames & Mirrors",
+        "Table & Kitchen Decor"
+      ]
+    },
+    {
+      "slug": "automobiles-and-auto-parts",
+      "name": "Automobiles & Auto Parts",
+      "icon": "car",
+      "description": "Vehicles, spare parts, accessories, tyres and garage equipment from Indian suppliers.",
+      "children": [
+        "Two-Wheeler Parts",
+        "Car Parts & Accessories",
+        "Commercial Vehicle Parts",
+        "Tyres & Tubes",
+        "Automotive Batteries",
+        "Engine Components",
+        "Brake Systems",
+        "Lighting & Electricals",
+        "Seat Covers & Interiors",
+        "Garage Equipment",
+        "Electric Vehicles & Chargers",
+        "Lubricants & Coolants"
+      ]
+    },
+    {
+      "slug": "bags-luggage-and-leather",
+      "name": "Bags, Luggage & Leather",
+      "icon": "shopping-bag",
+      "description": "Bags, luggage, footwear and leather goods from manufacturers and wholesalers.",
+      "children": [
+        "Handbags & Clutches",
+        "Backpacks & School Bags",
+        "Travel Luggage",
+        "Laptop Bags",
+        "Leather Wallets & Belts",
+        "Leather Jackets",
+        "Footwear",
+        "Industrial Safety Shoes",
+        "Raw Leather & Hides",
+        "Promotional Bags"
+      ]
+    },
+    {
+      "slug": "beauty-and-personal-care",
+      "name": "Beauty & Personal Care",
+      "icon": "sparkles",
+      "description": "Cosmetics, skin and hair care, salon products and personal hygiene supplies.",
+      "children": [
+        "Skin Care",
+        "Hair Care",
+        "Makeup & Cosmetics",
+        "Perfumes & Fragrances",
+        "Soaps & Body Wash",
+        "Salon Equipment",
+        "Herbal & Ayurvedic Care",
+        "Oral Care",
+        "Sanitary & Hygiene Products",
+        "Grooming Products"
+      ]
+    },
+    {
+      "slug": "books-stationery-and-office",
+      "name": "Books, Stationery & Office Supplies",
+      "icon": "book-open",
+      "description": "Books, school and office stationery, printers and office furniture.",
+      "children": [
+        "Notebooks & Diaries",
+        "Pens & Writing Instruments",
+        "Office Files & Folders",
+        "Art & Craft Supplies",
+        "School Supplies",
+        "Printed Books",
+        "Office Furniture",
+        "Printer Ink & Toner",
+        "Paper Products",
+        "Whiteboards & Display Boards"
+      ]
+    },
+    {
+      "slug": "computers-it-and-networking",
+      "name": "Computers, IT & Networking",
+      "icon": "laptop",
+      "description": "Computers, peripherals, networking gear, software and IT services.",
+      "children": [
+        "Laptops & Desktops",
+        "Servers & Storage",
+        "Computer Accessories",
+        "Networking Equipment",
+        "Printers & Scanners",
+        "Software Products",
+        "Web & App Development",
+        "Cloud & Hosting Services",
+        "POS & Barcode Systems",
+        "Cyber Security Solutions"
+      ]
+    },
+    {
+      "slug": "telecom-and-communication",
+      "name": "Telecom & Communication",
+      "icon": "radio",
+      "description": "Mobile phones, telecom equipment, cables and communication systems.",
+      "children": [
+        "Mobile Phones & Accessories",
+        "Telecom Equipment",
+        "Optical Fibre & Cables",
+        "Intercom Systems",
+        "Walkie-Talkies & Radios",
+        "Antennas & Towers",
+        "Broadband Equipment",
+        "Public Address Systems"
+      ]
+    },
+    {
+      "slug": "furniture-and-home-furnishing",
+      "name": "Furniture & Home Furnishing",
+      "icon": "armchair",
+      "description": "Home, office and hospitality furniture along with furnishings and fixtures.",
+      "children": [
+        "Living Room Furniture",
+        "Bedroom Furniture",
+        "Kitchen Cabinets",
+        "Office Chairs & Desks",
+        "Outdoor Furniture",
+        "Mattresses & Pillows",
+        "Curtains & Blinds",
+        "Carpets & Rugs",
+        "Bed Linen",
+        "Modular Furniture",
+        "School & Institutional Furniture"
+      ]
+    },
+    {
+      "slug": "home-and-kitchen-appliances",
+      "name": "Home & Kitchen Appliances",
+      "icon": "cooking-pot",
+      "description": "Cookware, kitchenware and household appliances.",
+      "children": [
+        "Cookware & Utensils",
+        "Pressure Cookers",
+        "Mixer Grinders",
+        "Water Heaters & Geysers",
+        "Air Conditioners",
+        "Refrigerators",
+        "Water Purifiers",
+        "Kitchen Chimneys & Hobs",
+        "Cleaning Supplies",
+        "Storage & Organisers",
+        "Commercial Kitchen Equipment"
+      ]
+    },
+    {
+      "slug": "jewellery-and-fashion-accessories",
+      "name": "Jewellery & Fashion Accessories",
+      "icon": "gem",
+      "description": "Gold, silver and artificial jewellery, watches, sunglasses and fashion accessories.",
+      "children": [
+        "Gold Jewellery",
+        "Silver Jewellery",
+        "Artificial Jewellery",
+        "Gemstones & Beads",
+        "Watches",
+        "Sunglasses & Eyewear",
+        "Hair Accessories",
+        "Scarves & Stoles",
+        "Bridal Jewellery",
+        "Jewellery Packaging"
+      ]
+    },
+    {
+      "slug": "gifts-and-promotional-items",
+      "name": "Gifts & Promotional Items",
+      "icon": "gift",
+      "description": "Corporate gifts, personalised items, trophies and festival hampers.",
+      "children": [
+        "Corporate Gifts",
+        "Personalised Gifts",
+        "Trophies & Awards",
+        "Festival Gift Hampers",
+        "Promotional Merchandise",
+        "Souvenirs",
+        "Gift Wrapping",
+        "Customised Printing"
+      ]
+    },
+    {
+      "slug": "glass-ceramics-and-pottery",
+      "name": "Glass, Ceramics & Pottery",
+      "icon": "wine",
+      "description": "Glassware, ceramic tableware, pottery and glass raw materials.",
+      "children": [
+        "Glassware",
+        "Ceramic Tableware",
+        "Pottery & Planters",
+        "Sheet & Toughened Glass",
+        "Glass Fibre",
+        "Laboratory Glassware",
+        "Decorative Glass",
+        "Refractory Products"
+      ]
+    },
+    {
+      "slug": "industrial-supplies-and-tools",
+      "name": "Industrial Supplies & Tools",
+      "icon": "wrench",
+      "description": "Hand tools, power tools, fasteners, bearings and day-to-day factory supplies.",
+      "children": [
+        "Hand Tools",
+        "Power Tools",
+        "Cutting Tools",
+        "Fasteners & Fixings",
+        "Bearings & Bushings",
+        "Gears & Transmission",
+        "Valves & Fittings",
+        "Pumps & Spares",
+        "Abrasives",
+        "Hoses & Couplings",
+        "Springs & Chains",
+        "Measuring Instruments",
+        "Industrial Adhesive Tapes"
+      ]
+    },
+    {
+      "slug": "metals-alloys-and-minerals",
+      "name": "Metals, Alloys & Minerals",
+      "icon": "mountain",
+      "description": "Steel, aluminium, copper, scrap, ores and industrial minerals.",
+      "children": [
+        "Stainless Steel Products",
+        "Mild Steel Products",
+        "Aluminium Products",
+        "Copper & Brass",
+        "Metal Scrap",
+        "Wires & Rods",
+        "Metal Castings & Forgings",
+        "Iron Ore & Minerals",
+        "Marble & Granite",
+        "Coal & Coke",
+        "Sand & Aggregates"
+      ]
+    },
+    {
+      "slug": "energy-power-and-solar",
+      "name": "Energy, Power & Solar",
+      "icon": "sun",
+      "description": "Solar systems, batteries, power equipment and energy-saving products.",
+      "children": [
+        "Solar Water Heaters",
+        "Solar Street Lights",
+        "Solar Pumps",
+        "Wind & Biogas Equipment",
+        "Lithium & Lead-Acid Batteries",
+        "Power Cables",
+        "Energy Meters",
+        "Energy Saving Solutions",
+        "Charging Stations"
+      ]
+    },
+    {
+      "slug": "pharmaceuticals-and-drugs",
+      "name": "Pharmaceuticals & Drugs",
+      "icon": "pill",
+      "description": "Generic medicines, bulk drugs, formulations and contract manufacturing.",
+      "children": [
+        "Generic Medicines",
+        "Bulk Drugs & APIs",
+        "Ayurvedic & Herbal Medicines",
+        "Veterinary Medicines",
+        "Vitamins & Nutraceuticals",
+        "Contract Manufacturing",
+        "Pharmaceutical Machinery",
+        "Surgical Dressings",
+        "Medical Packaging"
+      ]
+    },
+    {
+      "slug": "laboratory-and-scientific-instruments",
+      "name": "Laboratory & Scientific Instruments",
+      "icon": "flask-conical",
+      "description": "Lab equipment, testing instruments and scientific supplies.",
+      "children": [
+        "Microscopes",
+        "Laboratory Furniture",
+        "Testing & Measuring Instruments",
+        "Analytical Instruments",
+        "Lab Consumables",
+        "Weighing Scales & Balances",
+        "Environmental Testing",
+        "Educational Lab Kits"
+      ]
+    },
+    {
+      "slug": "fire-safety-and-security",
+      "name": "Fire, Safety & Security",
+      "icon": "shield",
+      "description": "Fire fighting equipment, safety gear and security systems.",
+      "children": [
+        "Fire Extinguishers",
+        "Fire Alarm Systems",
+        "Safety Helmets & Gloves",
+        "Safety Signs & Barriers",
+        "Access Control Systems",
+        "Security Alarms",
+        "Safes & Lockers",
+        "Reflective Clothing",
+        "Bulletproof & Protective Gear",
+        "Metal Detectors"
+      ]
+    },
+    {
+      "slug": "logistics-transport-and-warehousing",
+      "name": "Logistics, Transport & Warehousing",
+      "icon": "truck",
+      "description": "Freight, courier, cold chain, warehousing and vehicle services.",
+      "children": [
+        "Road Freight & Trucking",
+        "Courier & Parcel Services",
+        "Cold Chain & Reefer Transport",
+        "Warehousing Services",
+        "Freight Forwarding",
+        "Packers & Movers",
+        "Cargo Containers",
+        "Shipping & Sea Freight",
+        "Air Cargo",
+        "Vehicle Rental"
+      ]
+    },
+    {
+      "slug": "business-and-professional-services",
+      "name": "Business & Professional Services",
+      "icon": "briefcase",
+      "description": "Consulting, legal, accounting, marketing and other services for businesses.",
+      "children": [
+        "Business Consulting",
+        "Legal Services",
+        "Accounting & Tax Services",
+        "Company Registration & Compliance",
+        "Advertising & Marketing",
+        "Digital Marketing",
+        "Recruitment & Staffing",
+        "Market Research",
+        "Translation Services",
+        "Import-Export Consulting",
+        "Quality Certification & Audit"
+      ]
+    },
+    {
+      "slug": "printing-and-publishing",
+      "name": "Printing & Publishing",
+      "icon": "printer",
+      "description": "Commercial printing, packaging print, signage and publishing services.",
+      "children": [
+        "Offset Printing",
+        "Digital Printing",
+        "Flex & Banner Printing",
+        "Signage & Displays",
+        "Visiting Cards & Brochures",
+        "Screen Printing",
+        "Binding & Finishing",
+        "Publishing Services"
+      ]
+    },
+    {
+      "slug": "wood-timber-and-plywood",
+      "name": "Wood, Timber & Plywood",
+      "icon": "trees",
+      "description": "Timber, plywood, laminates, bamboo and wood products.",
+      "children": [
+        "Timber & Logs",
+        "Plywood & Veneer",
+        "Laminates & Decorative Sheets",
+        "MDF & Particle Boards",
+        "Bamboo Products",
+        "Wooden Doors",
+        "Wooden Flooring",
+        "Wooden Packaging",
+        "Wood Pellets & Charcoal"
+      ]
+    },
+    {
+      "slug": "sports-toys-and-games",
+      "name": "Sports, Toys & Games",
+      "icon": "trophy",
+      "description": "Sports goods, fitness equipment, toys and games.",
+      "children": [
+        "Cricket Equipment",
+        "Football & Team Sports",
+        "Gym & Fitness Equipment",
+        "Yoga & Wellness Products",
+        "Indoor Games",
+        "Outdoor & Adventure Gear",
+        "Soft Toys",
+        "Educational Toys",
+        "Playground Equipment",
+        "Sportswear"
+      ]
+    },
+    {
+      "slug": "musical-instruments-and-audio",
+      "name": "Musical Instruments & Audio",
+      "icon": "music",
+      "description": "Instruments, sound systems and audio-visual equipment.",
+      "children": [
+        "Traditional Indian Instruments",
+        "Guitars & Keyboards",
+        "Drums & Percussion",
+        "Speakers & Amplifiers",
+        "Microphones",
+        "DJ & Stage Equipment",
+        "Headphones & Earphones",
+        "Projectors & Screens"
+      ]
+    },
+    {
+      "slug": "pet-and-animal-supplies",
+      "name": "Pet & Animal Supplies",
+      "icon": "paw-print",
+      "description": "Pet food, accessories, livestock supplies and veterinary products.",
+      "children": [
+        "Pet Food",
+        "Pet Accessories",
+        "Aquarium Supplies",
+        "Poultry Equipment",
+        "Dairy Farm Equipment",
+        "Livestock Feed Supplements",
+        "Pet Grooming Products"
+      ]
+    },
+    {
+      "slug": "water-treatment-and-environment",
+      "name": "Water Treatment & Environment",
+      "icon": "droplets",
+      "description": "Water purification, waste management and pollution control equipment.",
+      "children": [
+        "Water Treatment Plants",
+        "RO & Filtration Systems",
+        "Effluent Treatment Plants",
+        "Sewage Treatment",
+        "Waste Management Equipment",
+        "Air Pollution Control",
+        "Recycling Machinery",
+        "Water Tanks & Storage"
+      ]
+    },
+    {
+      "slug": "real-estate-and-property-services",
+      "name": "Real Estate & Property Services",
+      "icon": "home",
+      "description": "Construction contractors, architects, interior design and facility services.",
+      "children": [
+        "Architects & Designers",
+        "Interior Design Services",
+        "Civil Contractors",
+        "Property Consultants",
+        "Facility Management",
+        "Housekeeping & Cleaning Services",
+        "Pest Control Services",
+        "Landscaping & Gardening",
+        "Industrial Shed Construction"
+      ]
+    },
+    {
+      "slug": "travel-tourism-and-hospitality",
+      "name": "Travel, Tourism & Hospitality",
+      "icon": "plane",
+      "description": "Tour operators, hotels, catering and event services.",
+      "children": [
+        "Tour Operators",
+        "Hotels & Resorts",
+        "Taxi & Car Rental",
+        "Event Management",
+        "Wedding Planners",
+        "Catering Services",
+        "Hospitality Supplies",
+        "Visa & Travel Documents"
+      ]
+    },
+    {
+      "slug": "education-and-training",
+      "name": "Education & Training",
+      "icon": "graduation-cap",
+      "description": "Coaching, vocational training, e-learning and educational supplies.",
+      "children": [
+        "Coaching & Tutorials",
+        "Vocational Training",
+        "Corporate Training",
+        "E-Learning Content",
+        "Study Abroad Consultants",
+        "Educational Equipment",
+        "Language Courses",
+        "Skill Development Programmes"
+      ]
+    },
+    {
+      "slug": "mining-oil-and-gas",
+      "name": "Mining, Oil & Gas",
+      "icon": "fuel",
+      "description": "Mining equipment, oilfield supplies, gas systems and industrial fuels.",
+      "children": [
+        "Mining Equipment",
+        "Drilling Equipment",
+        "Oil & Gas Pipelines",
+        "Industrial Gas Cylinders",
+        "LPG & CNG Equipment",
+        "Petroleum Products",
+        "Pressure Vessels",
+        "Industrial Valves"
+      ]
+    }
+  ]
+}

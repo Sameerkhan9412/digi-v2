@@ -118,6 +118,18 @@ export class FlipbooksService {
         }
       }
     }
+    const welcomeAudio = parsed.config.welcome.audio;
+    const knownWelcome = parseStoredConfig(existing?.config).welcome.audio?.url;
+    if (
+      welcomeAudio &&
+      welcomeAudio.url !== knownWelcome &&
+      !this.media.isOwnedUpload(user, welcomeAudio)
+    ) {
+      throw this.invalid(
+        'config.welcome.audio',
+        'The welcome recording is not one of your uploads.',
+      );
+    }
     const music = parsed.config.musicFile;
     if (music && music.url !== knownAudio && !this.media.isOwnedUpload(user, music)) {
       throw this.invalid('config.musicFile', 'The music file is not one of your uploads.');

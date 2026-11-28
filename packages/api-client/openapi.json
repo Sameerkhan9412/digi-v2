@@ -752,6 +752,106 @@
         ]
       }
     },
+    "/api/v1/users/me/devices": {
+      "post": {
+        "description": "Called by the mobile app after sign-in with its Expo push token. Safe to repeat; the token moves to the signed-in account.",
+        "operationId": "registerDevice",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterDeviceInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Registered"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessToken": []
+          }
+        ],
+        "summary": "Register this phone for push notifications",
+        "tags": [
+          "users"
+        ]
+      },
+      "delete": {
+        "description": "Called on sign-out. Idempotent; only the caller own token can be removed.",
+        "operationId": "removeDevice",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveDeviceInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Removed (also when it was not registered)"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessToken": []
+          }
+        ],
+        "summary": "Stop push notifications to this phone",
+        "tags": [
+          "users"
+        ]
+      }
+    },
     "/api/v1/users/me/saved": {
       "get": {
         "description": "Only items that are still live are listed.",
@@ -22965,6 +23065,40 @@
         },
         "required": [
           "reason"
+        ]
+      },
+      "RegisterDeviceInput": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^Expo(nent)?PushToken\\[[A-Za-z0-9_-]{8,}\\]$"
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "ANDROID",
+              "IOS"
+            ]
+          }
+        },
+        "required": [
+          "token",
+          "platform"
+        ]
+      },
+      "RemoveDeviceInput": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^Expo(nent)?PushToken\\[[A-Za-z0-9_-]{8,}\\]$"
+          }
+        },
+        "required": [
+          "token"
         ]
       },
       "ReorderCategoriesInput": {

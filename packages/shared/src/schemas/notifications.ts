@@ -47,3 +47,20 @@ export const updateNotificationPreferencesSchema = z.object({
     .min(1)
     .max(CONFIGURABLE_NOTIFICATION_TYPES.length),
 });
+
+/** Expo push token, e.g. ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]; sent by the mobile app. */
+export const expoPushTokenSchema = z
+  .string()
+  .max(200)
+  .regex(/^Expo(nent)?PushToken\[[A-Za-z0-9_-]{8,}\]$/, 'Not an Expo push token');
+
+export const registerDeviceSchema = z.object({
+  token: expoPushTokenSchema,
+  platform: z.enum(['ANDROID', 'IOS']),
+});
+export type RegisterDeviceInput = z.output<typeof registerDeviceSchema>;
+
+export const removeDeviceSchema = z.object({ token: expoPushTokenSchema });
+
+/** Most devices kept per account; the least recently seen are dropped first. */
+export const MAX_DEVICES_PER_USER = 10;

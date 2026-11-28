@@ -24,7 +24,16 @@ generated OpenAPI client), so the question is only how to build the client.
   turn, generated sounds and the spoken welcome with the browser APIs; a native copy would duplicate
   that. The WebView is limited to the site origin.
 - **Chat** polls every few seconds (threads 15 s, open thread 5 s). Real-time over the WebSocket gateway
-  and push notifications (FCM/APNs through `expo-notifications`) are the next steps.
+  is a next step.
+- **Push notifications** go through the Expo push service, which delivers to FCM (Android) and APNs
+  (iOS), so the API and worker hold no Firebase or Apple keys. After sign-in the app registers its Expo
+  push token (`POST /users/me/devices`, stored in `DeviceToken`, max 10 per account) and removes it on
+  sign-out. The worker's `NotificationDispatcher` sends a push as the fourth channel next to email and
+  in-app, honouring each user's per-type `push` preference; phones Expo reports as unregistered are
+  deleted. Push is best effort and never fails the job. Tapping a notification opens the matching screen
+  (`linkToRoute`). `PUSH_ENABLED=false` switches sending off. Push needs a real device and an Expo
+  project id (`extra.eas.projectId`) with FCM/APNs credentials uploaded to Expo; until then the app skips
+  registration quietly.
 
 ## Version 1 scope
 
@@ -33,7 +42,7 @@ requirement, sign-in. Seller: dashboard overview, latest enquiries, buy leads. B
 
 ## Not in version 1
 
-Push notifications, Google sign-in, seller product editing and uploads, quotation builder, payments.
+Google sign-in, seller product editing and uploads, quotation builder, payments.
 Sellers manage those on the website for now.
 
 ## Consequences

@@ -1,9 +1,30 @@
 import { useState } from 'react';
-import { Stack } from 'expo-router';
+import { useEffect } from 'react';
+import * as Notifications from 'expo-notifications';
+import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from '@/lib/auth';
 import { colors } from '@/lib/config';
+import { configureNotifications } from '@/lib/push';
+import { linkToRoute } from '@/lib/push-links';
+
+configureNotifications();
+
+/** Opens the right screen when a notification is tapped, also when it launched the app. */
+function PushNavigation() {
+  const router = useRouter();
+  useEffect(() => {
+    const open = (response: Notifications.NotificationResponse | null) => {
+      const link = response?.notification.request.content.data?.link;
+      if (response) router.push(linkToRoute(typeof link === 'string' ? link : null));
+    };
+    void Notifications.getLastNotificationResponseAsync().then(open);
+    const subscription = Notifications.addNotificationResponseReceivedListener(open);
+    return () => subscription.remove();
+  }, [router]);
+  return null;
+}
 
 export default function RootLayout() {
   const [client] = useState(
@@ -13,6 +34,7 @@ export default function RootLayout() {
     <QueryClientProvider client={client}>
       <AuthProvider>
         <StatusBar style="dark" />
+        <PushNavigation />
         <Stack
           screenOptions={{
             headerStyle: { backgroundColor: colors.surface },

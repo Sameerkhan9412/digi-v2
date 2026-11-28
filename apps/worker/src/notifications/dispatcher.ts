@@ -4,6 +4,7 @@ import { ENV, type WorkerEnv } from '../config/env';
 import { MailerService } from '../email/mailer.service';
 import { notificationEmail } from '../email/templates';
 import { PrismaService } from '../prisma/prisma.service';
+import { PushService } from './push.service';
 
 /** Types users cannot switch off. */
 const MANDATORY: NotificationJob['type'][] = ['ACCOUNT', 'SYSTEM', 'BILLING'];
@@ -17,7 +18,7 @@ export interface DispatchResult {
  * Fans a notification out to channels (brief: email, in-app, push, WhatsApp):
  * - email: rendered and sent over SMTP (to the account email, or the guest's email)
  * - inApp: a Notification row, read by GET /notifications
- * - push: FCM for the Android app, not built yet (Later)
+ * - push: the mobile app, through the Expo push service (see PushService)
  * - whatsapp: a no-op while WHATSAPP_ENABLED=false
  * Per-type preferences are honoured; blocked users get nothing.
  */
@@ -29,6 +30,7 @@ export class NotificationDispatcher {
     @Inject(ENV) private readonly env: WorkerEnv,
     private readonly prisma: PrismaService,
     private readonly mailer: MailerService,
+    private readonly push: PushService,
   ) {}
 
   async dispatch(
@@ -115,11 +117,23 @@ export class NotificationDispatcher {
       result.delivered.push('email');
     }
 
-    // FCM push for the Android app arrives with the app (Phase 6); device tokens already exist.
-    result.skipped.push({
-      channel: 'push',
-      reason: prefs.push ? 'not available yet' : 'switched off',
-    });
+    // Push goes to the account's phones. A retry means an earlier step failed after push may have
+    // already gone out, so it is not repeated.
+    if (!job.userId) {
+      result.skipped.push({ channel: 'push', reason: 'guest recipient' });
+    } else if (!prefs.push) {
+      result.skipped.push({ channel: 'push', reason: 'switched off' });
+    } else if (options.isRetry) {
+      result.skipped.push({ channel: 'push', reason: 'retry' });
+    } else {
+      const accepted = await this.push.send(job.userId, {
+        title: job.title,
+        body: job.body,
+        link: job.link ?? null,
+      });
+      if (accepted > 0) result.delivered.push('push');
+      else result.skipped.push({ channel: 'push', reason: 'no registered device' });
+    }
     result.skipped.push({
       channel: 'whatsapp',
       reason: this.env.WHATSAPP_ENABLED ? 'provider not configured' : 'disabled',

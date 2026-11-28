@@ -22,6 +22,7 @@ export default function TabsLayout() {
         tabBarStyle: { backgroundColor: colors.surface },
         headerStyle: { backgroundColor: colors.surface },
         headerTintColor: colors.navy,
+        sceneStyle: { backgroundColor: colors.surface },
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Home', tabBarIcon: icon('home-outline') }} />

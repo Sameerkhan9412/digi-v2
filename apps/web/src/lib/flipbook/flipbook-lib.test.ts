@@ -56,3 +56,24 @@ describe('sound', () => {
     }
   });
 });
+
+import { pickVoice } from './welcome';
+
+describe('welcome voice', () => {
+  const voices = [
+    { lang: 'en-US', name: 'Alex' },
+    { lang: 'en-IN', name: 'Rishi' },
+    { lang: 'en-IN', name: 'Microsoft Neerja Online (Natural) - English (India)' },
+    { lang: 'hi-IN', name: 'Lekha' },
+  ];
+
+  it('prefers an exact language match, and a natural-sounding voice among them', () => {
+    expect(pickVoice(voices, 'en-IN')?.name).toContain('Natural');
+    expect(pickVoice(voices, 'hi-IN')?.name).toBe('Lekha');
+  });
+
+  it('falls back to the same base language, then to nothing', () => {
+    expect(pickVoice([{ lang: 'en-GB', name: 'Daniel' }], 'en-IN')?.name).toBe('Daniel');
+    expect(pickVoice([{ lang: 'fr-FR', name: 'Thomas' }], 'hi-IN')).toBeNull();
+  });
+});

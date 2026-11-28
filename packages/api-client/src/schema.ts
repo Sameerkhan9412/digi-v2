@@ -4793,6 +4793,31 @@ export interface components {
                     url: string;
                     publicId: string;
                 } | null;
+                /**
+                 * @default {
+                 *       "enabled": true,
+                 *       "text": "",
+                 *       "language": "en-IN",
+                 *       "audio": null
+                 *     }
+                 */
+                welcome: {
+                    /** @default true */
+                    enabled: boolean;
+                    /** @default  */
+                    text: string;
+                    /**
+                     * @default en-IN
+                     * @enum {string}
+                     */
+                    language: "en-IN" | "hi-IN";
+                    /** @default null */
+                    audio: {
+                        /** Format: uri */
+                        url: string;
+                        publicId: string;
+                    } | null;
+                };
             };
             pages: unknown[];
             company: {
@@ -5349,6 +5374,31 @@ export interface components {
                     url: string;
                     publicId: string;
                 } | null;
+                /**
+                 * @default {
+                 *       "enabled": true,
+                 *       "text": "",
+                 *       "language": "en-IN",
+                 *       "audio": null
+                 *     }
+                 */
+                welcome: {
+                    /** @default true */
+                    enabled: boolean;
+                    /** @default  */
+                    text: string;
+                    /**
+                     * @default en-IN
+                     * @enum {string}
+                     */
+                    language: "en-IN" | "hi-IN";
+                    /** @default null */
+                    audio: {
+                        /** Format: uri */
+                        url: string;
+                        publicId: string;
+                    } | null;
+                };
             };
             slug: string;
             publicPath: string;
@@ -6294,6 +6344,31 @@ export interface components {
                     url: string;
                     publicId: string;
                 } | null;
+                /**
+                 * @default {
+                 *       "enabled": true,
+                 *       "text": "",
+                 *       "language": "en-IN",
+                 *       "audio": null
+                 *     }
+                 */
+                welcome: {
+                    /** @default true */
+                    enabled: boolean;
+                    /** @default  */
+                    text: string;
+                    /**
+                     * @default en-IN
+                     * @enum {string}
+                     */
+                    language: "en-IN" | "hi-IN";
+                    /** @default null */
+                    audio: {
+                        /** Format: uri */
+                        url: string;
+                        publicId: string;
+                    } | null;
+                };
             };
         };
         UpdateMeInput: {

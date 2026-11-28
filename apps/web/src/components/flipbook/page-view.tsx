@@ -170,6 +170,7 @@ export function PageView({ page, config, company, products, number }: PageViewPr
       .map((id) => products.get(id))
       .filter((p): p is FlipbookProduct => Boolean(p));
     const columns = items.length === 1 ? 1 : 2;
+    const rows = Math.max(1, Math.ceil(items.length / columns));
     return (
       <div
         className="relative flex h-full w-full flex-col overflow-hidden"
@@ -185,7 +186,10 @@ export function PageView({ page, config, company, products, number }: PageViewPr
         ) : null}
         <ul
           className="grid min-h-0 flex-1 gap-[3cqw]"
-          style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridAutoRows: '1fr' }}
+          style={{
+            gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+            gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
+          }}
         >
           {items.map((p) => (
             <li key={p.id} className="min-h-0">
@@ -210,13 +214,13 @@ export function PageView({ page, config, company, products, number }: PageViewPr
                 <span className="block px-[2.4cqw] pb-[2.4cqw] pt-[1.2cqw]">
                   <span
                     className="line-clamp-2 block font-semibold leading-snug"
-                    style={{ fontSize: '2.9cqw' }}
+                    style={{ fontSize: '3.3cqw' }}
                   >
                     {p.name}
                   </span>
                   <span
                     className="mt-[0.6cqw] block opacity-80"
-                    style={{ fontSize: '2.5cqw', color: 'var(--fb-accent)' }}
+                    style={{ fontSize: '2.9cqw', color: 'var(--fb-accent)' }}
                   >
                     {p.priceLabel ?? 'Ask for price'}
                   </span>

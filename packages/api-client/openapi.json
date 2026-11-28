@@ -22421,6 +22421,63 @@
                   "publicId"
                 ],
                 "additionalProperties": false
+              },
+              "welcome": {
+                "default": {
+                  "enabled": true,
+                  "text": "",
+                  "language": "en-IN",
+                  "audio": null
+                },
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "default": true,
+                    "type": "boolean"
+                  },
+                  "text": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "language": {
+                    "default": "en-IN",
+                    "type": "string",
+                    "enum": [
+                      "en-IN",
+                      "hi-IN"
+                    ]
+                  },
+                  "audio": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "object",
+                    "properties": {
+                      "url": {
+                        "type": "string",
+                        "maxLength": 500,
+                        "format": "uri"
+                      },
+                      "publicId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 255
+                      }
+                    },
+                    "required": [
+                      "url",
+                      "publicId"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "text",
+                  "language",
+                  "audio"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -22429,7 +22486,8 @@
               "pageSound",
               "music",
               "musicVolume",
-              "musicFile"
+              "musicFile",
+              "welcome"
             ],
             "additionalProperties": false
           },
@@ -24968,6 +25026,63 @@
                   "publicId"
                 ],
                 "additionalProperties": false
+              },
+              "welcome": {
+                "default": {
+                  "enabled": true,
+                  "text": "",
+                  "language": "en-IN",
+                  "audio": null
+                },
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "default": true,
+                    "type": "boolean"
+                  },
+                  "text": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "language": {
+                    "default": "en-IN",
+                    "type": "string",
+                    "enum": [
+                      "en-IN",
+                      "hi-IN"
+                    ]
+                  },
+                  "audio": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "object",
+                    "properties": {
+                      "url": {
+                        "type": "string",
+                        "maxLength": 500,
+                        "format": "uri"
+                      },
+                      "publicId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 255
+                      }
+                    },
+                    "required": [
+                      "url",
+                      "publicId"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "text",
+                  "language",
+                  "audio"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -24976,7 +25091,8 @@
               "pageSound",
               "music",
               "musicVolume",
-              "musicFile"
+              "musicFile",
+              "welcome"
             ],
             "additionalProperties": false
           },
@@ -28866,6 +28982,55 @@
                   "url",
                   "publicId"
                 ]
+              },
+              "welcome": {
+                "default": {
+                  "enabled": true,
+                  "text": "",
+                  "language": "en-IN",
+                  "audio": null
+                },
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "default": true,
+                    "type": "boolean"
+                  },
+                  "text": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "language": {
+                    "default": "en-IN",
+                    "type": "string",
+                    "enum": [
+                      "en-IN",
+                      "hi-IN"
+                    ]
+                  },
+                  "audio": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "object",
+                    "properties": {
+                      "url": {
+                        "type": "string",
+                        "maxLength": 500,
+                        "format": "uri"
+                      },
+                      "publicId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 255
+                      }
+                    },
+                    "required": [
+                      "url",
+                      "publicId"
+                    ]
+                  }
+                }
               }
             }
           }

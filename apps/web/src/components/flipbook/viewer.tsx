@@ -6,8 +6,17 @@ import {
   type FlipbookProduct,
   type RenderedPage,
   renderedPages,
+  welcomeMessage,
 } from '@digimart/shared';
-import { ChevronLeft, ChevronRight, Maximize2, Minimize2, Volume2, VolumeX } from 'lucide-react';
+import {
+  BookOpen,
+  ChevronLeft,
+  ChevronRight,
+  Maximize2,
+  Minimize2,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import { type PointerEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   bookShift,
@@ -18,6 +27,7 @@ import {
   pageLabel,
 } from '@/lib/flipbook/book';
 import { FlipbookAudio } from '@/lib/flipbook/sound';
+import { playWelcome, stopWelcome } from '@/lib/flipbook/welcome';
 import { type BookCompany, PageView, themeStyle } from './page-view';
 
 const TURN_MS = 900;
@@ -49,12 +59,17 @@ export function FlipbookViewer({
   const [flipped, setFlipped] = useState(0);
   const [turning, setTurning] = useState<number | null>(null);
   const [soundOn, setSoundOn] = useState(!startMuted);
+  // A start screen asks for the first tap, which is what lets the browser play the welcome.
+  const needsStart = config.welcome.enabled && !startMuted;
+  const [started, setStarted] = useState(!needsStart);
   const [fullscreen, setFullscreen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const audio = useRef<FlipbookAudio | null>(null);
   const musicStarted = useRef(false);
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => setStarted(!needsStart), [needsStart]);
 
   const rendered: RenderedPage[] = useMemo(() => renderedPages(pages), [pages]);
   const leaves = useMemo(() => leavesOf(rendered, mode), [rendered, mode]);
@@ -78,6 +93,7 @@ export function FlipbookViewer({
     audio.current = new FlipbookAudio();
     return () => {
       if (timer.current) clearTimeout(timer.current);
+      stopWelcome();
       audio.current?.dispose();
       audio.current = null;
     };
@@ -104,6 +120,7 @@ export function FlipbookViewer({
 
   const go = useCallback(
     (delta: 1 | -1) => {
+      if (!started) return;
       const target = nextFlipped(flipped, leaves.length, delta);
       if (target === flipped) return;
       unlock();
@@ -113,7 +130,7 @@ export function FlipbookViewer({
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => setTurning(null), TURN_MS);
     },
-    [flipped, leaves.length, soundOn, unlock, config.pageSound],
+    [started, flipped, leaves.length, soundOn, unlock, config.pageSound],
   );
 
   useEffect(() => {
@@ -124,6 +141,21 @@ export function FlipbookViewer({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [go]);
+
+  const begin = () => {
+    setStarted(true);
+    setSoundOn(true);
+    musicStarted.current = false;
+    if (config.music !== 'none') {
+      musicStarted.current = true;
+      audio.current?.startMusic(config.music, config.musicVolume, config.musicFile?.url);
+    }
+    playWelcome({
+      message: welcomeMessage(company.name, config.welcome),
+      language: config.welcome.language,
+      audioUrl: config.welcome.audio?.url,
+    });
+  };
 
   const toggleSound = () => {
     const next = !soundOn;
@@ -136,6 +168,7 @@ export function FlipbookViewer({
       }
       audio.current?.playTurn(config.pageSound);
     } else {
+      stopWelcome();
       audio.current?.stopMusic();
       musicStarted.current = false;
     }
@@ -252,6 +285,30 @@ export function FlipbookViewer({
             );
           })}
         </div>
+        {!started ? (
+          <div
+            className="absolute inset-0 z-[1000] flex items-center justify-center rounded-[10px] px-6 text-center text-white"
+            style={{ background: 'var(--fb-cover)' }}
+          >
+            <div className="flex max-w-md flex-col items-center gap-4">
+              <p className="text-sm uppercase tracking-[0.25em] opacity-80">Welcome to</p>
+              <h2 className="font-heading text-3xl font-bold leading-tight sm:text-4xl">
+                {company.name}
+              </h2>
+              <span className="block h-1 w-16" style={{ background: 'var(--fb-accent)' }} />
+              <button
+                type="button"
+                onClick={begin}
+                className="mt-2 inline-flex items-center gap-2 rounded-full px-7 py-3.5 text-base font-semibold text-white shadow-lg transition-transform hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+                style={{ background: 'var(--fb-accent)' }}
+              >
+                <BookOpen aria-hidden="true" className="size-5" />
+                Open catalogue
+              </button>
+              <p className="text-xs opacity-75">Sound on · tap to start</p>
+            </div>
+          </div>
+        ) : null}
       </div>
 
       <div className="flex items-center gap-2 rounded-full bg-surface px-3 py-2 shadow-neu-raised-sm">

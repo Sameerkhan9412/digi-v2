@@ -44,6 +44,7 @@ const input = (pages: unknown[] = [cover]) => ({
     music: 'none',
     musicVolume: 0.3,
     musicFile: null,
+    welcome: { enabled: true, text: '', language: 'en-IN', audio: null },
   },
 });
 
@@ -102,6 +103,25 @@ describe('FlipbooksService', () => {
     const { service, upsert } = setup();
     await service.save(user, input([cover, page('p1')]) as never);
     expect(upsert).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a welcome recording that is not an upload of the seller', async () => {
+    const { service, upsert, media } = setup();
+    media.isOwnedUpload.mockReturnValue(false);
+    const body = input();
+    (body.config as Record<string, unknown>).welcome = {
+      enabled: true,
+      text: '',
+      language: 'en-IN',
+      audio: {
+        url: 'https://res.cloudinary.com/x/video/upload/v1/other/clip.mp3',
+        publicId: 'other/clip',
+      },
+    };
+    await expect(service.save(user, body as never)).rejects.toMatchObject({
+      response: { code: 'VALIDATION_FAILED' },
+    });
+    expect(upsert).not.toHaveBeenCalled();
   });
 
   it('blocks publishing when the plan is too low or nothing is saved', async () => {

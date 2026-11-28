@@ -6,10 +6,12 @@ import {
   FLIPBOOK_PAGE_SOUNDS,
   FLIPBOOK_RULES,
   FLIPBOOK_THEMES,
+  FLIPBOOK_WELCOME_LANGUAGES,
   type FlipbookConfig,
   type FlipbookPage,
   type FlipbookThemeId,
   updateFlipbookSchema,
+  welcomeMessage,
 } from '@digimart/shared';
 import {
   Badge,
@@ -18,6 +20,7 @@ import {
   Card,
   Input,
   Select,
+  Switch,
   Textarea,
   useToast,
 } from '@digimart/ui';
@@ -40,6 +43,7 @@ import { FlipbookViewer } from '@/components/flipbook/viewer';
 import { clientApi, errorMessage, unwrap } from '@/lib/client-api';
 import { FlipbookAudio } from '@/lib/flipbook/sound';
 import { pdfToImages } from '@/lib/flipbook/pdf';
+import { playWelcome } from '@/lib/flipbook/welcome';
 import type { SellerFlipbook } from '@/lib/seller';
 import { uploadErrorMessage, useCloudinaryUpload, validateFile } from '@/lib/uploads';
 import { SharePanel } from './share-panel';
@@ -170,6 +174,18 @@ export function FlipbookEditor({ initial, origin }: Props) {
     const problem = validateFile(file, purpose);
     if (problem) throw new Error(problem);
     return (purpose === 'audio' ? uploadAudio : uploadImage)(file, () => undefined);
+  };
+
+  const uploadWelcome = async (file: File) => {
+    setBusy('welcome');
+    try {
+      const audio = await upload(file, 'audio');
+      setConfig((c) => ({ ...c, welcome: { ...c.welcome, audio } }));
+    } catch (error) {
+      toast.show({ title: uploadErrorMessage(error), variant: 'error' });
+    } finally {
+      setBusy(null);
+    }
   };
 
   const uploadMusic = async (file: File) => {
@@ -607,6 +623,100 @@ export function FlipbookEditor({ initial, origin }: Props) {
             <p className="text-xs text-muted">
               Visitors can switch sound off. Sound only starts after they tap or press a key.
             </p>
+          </Card>
+          <Card className="flex flex-col gap-3 p-5">
+            <h2 className="text-lg font-semibold text-navy">Welcome message</h2>
+            <Switch
+              label="Start screen with a spoken welcome"
+              description="Visitors tap Open catalogue, hear the welcome, and the book opens."
+              checked={config.welcome.enabled}
+              onChange={(enabled) =>
+                setConfig({ ...config, welcome: { ...config.welcome, enabled } })
+              }
+            />
+            {config.welcome.enabled ? (
+              <>
+                <Textarea
+                  label="What to say"
+                  rows={2}
+                  maxLength={200}
+                  value={config.welcome.text}
+                  placeholder={welcomeMessage(company.name, config.welcome)}
+                  hint="Leave empty for the standard greeting. Use {company} for your company name."
+                  onChange={(e) =>
+                    setConfig({ ...config, welcome: { ...config.welcome, text: e.target.value } })
+                  }
+                />
+                <Select
+                  label="Language"
+                  value={config.welcome.language}
+                  onChange={(e) =>
+                    setConfig({
+                      ...config,
+                      welcome: {
+                        ...config.welcome,
+                        language: e.target.value as FlipbookConfig['welcome']['language'],
+                      },
+                    })
+                  }
+                  options={FLIPBOOK_WELCOME_LANGUAGES.map((v) => ({
+                    value: v,
+                    label: v === 'hi-IN' ? 'Hindi' : 'English (India)',
+                  }))}
+                />
+                <div className="flex flex-col gap-1">
+                  <label className="text-sm font-medium text-navy" htmlFor="fb-welcome-audio">
+                    Or upload your own recording (MP3, M4A, OGG or WAV, up to 5 MB)
+                  </label>
+                  <input
+                    id="fb-welcome-audio"
+                    type="file"
+                    accept="audio/*"
+                    className="text-sm"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) void uploadWelcome(file);
+                    }}
+                  />
+                  {busy === 'welcome' ? (
+                    <p role="status" className="text-sm text-teal">
+                      Uploading…
+                    </p>
+                  ) : null}
+                  {config.welcome.audio ? (
+                    <p className="text-sm text-brand-strong">
+                      Your recording will play instead of the computer voice.{' '}
+                      <button
+                        type="button"
+                        className="underline"
+                        onClick={() =>
+                          setConfig({ ...config, welcome: { ...config.welcome, audio: null } })
+                        }
+                      >
+                        Remove
+                      </button>
+                    </p>
+                  ) : null}
+                </div>
+                <Button
+                  size="sm"
+                  variant="neutral"
+                  onClick={() =>
+                    playWelcome({
+                      message: welcomeMessage(company.name, config.welcome),
+                      language: config.welcome.language,
+                      audioUrl: config.welcome.audio?.url,
+                    })
+                  }
+                >
+                  Hear the welcome
+                </Button>
+                <p className="text-xs text-muted">
+                  Without a recording, each visitor hears their own device&apos;s voice, so it
+                  sounds a little different on every phone or computer.
+                </p>
+              </>
+            ) : null}
           </Card>
         </div>
 

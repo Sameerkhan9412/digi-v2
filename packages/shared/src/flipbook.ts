@@ -55,6 +55,8 @@ export const FLIPBOOK_PAGE_SOUNDS = ['paper', 'soft', 'book', 'none'] as const;
 export const FLIPBOOK_MUSIC = ['none', 'calm', 'warm', 'bright', 'custom'] as const;
 export type FlipbookPageSound = (typeof FLIPBOOK_PAGE_SOUNDS)[number];
 export type FlipbookMusic = (typeof FLIPBOOK_MUSIC)[number];
+export const FLIPBOOK_WELCOME_LANGUAGES = ['en-IN', 'hi-IN'] as const;
+export type FlipbookWelcomeLanguage = (typeof FLIPBOOK_WELCOME_LANGUAGES)[number];
 
 const text = (max: number) => z.string().trim().max(max);
 const id = z.string().trim().min(1).max(40);
@@ -108,6 +110,17 @@ const audio = z.object({
   publicId: z.string().trim().min(1).max(255),
 });
 
+export const flipbookWelcomeSchema = z.object({
+  /** A start screen with a spoken welcome; browsers need a tap before they allow sound. */
+  enabled: z.boolean().default(true),
+  /** Spoken greeting; empty uses the standard one. `{company}` is replaced by the company name. */
+  text: text(200).default(''),
+  language: z.enum(FLIPBOOK_WELCOME_LANGUAGES).default('en-IN'),
+  /** The exporter's own recording; used instead of the browser's voice when set. */
+  audio: audio.nullable().default(null),
+});
+export type FlipbookWelcome = z.output<typeof flipbookWelcomeSchema>;
+
 export const flipbookConfigSchema = z.object({
   theme: z.enum(FLIPBOOK_THEME_IDS).default('ocean'),
   coverStyle: z.enum(FLIPBOOK_COVER_STYLES).default('split'),
@@ -116,6 +129,12 @@ export const flipbookConfigSchema = z.object({
   /** 0 to 1. */
   musicVolume: z.number().min(0).max(1).default(0.35),
   musicFile: audio.nullable().default(null),
+  welcome: flipbookWelcomeSchema.default({
+    enabled: true,
+    text: '',
+    language: 'en-IN',
+    audio: null,
+  }),
 });
 export type FlipbookConfig = z.output<typeof flipbookConfigSchema>;
 
@@ -203,6 +222,18 @@ export const publicFlipbookSchema = z.object({
 export type PublicFlipbook = Omit<z.output<typeof publicFlipbookSchema>, 'pages'> & {
   pages: FlipbookPage[];
 };
+
+/** The sentence spoken (or shown) as the welcome. */
+export function welcomeMessage(
+  company: string,
+  welcome: Pick<FlipbookWelcome, 'text' | 'language'>,
+): string {
+  const custom = welcome.text.trim();
+  if (custom) return custom.replaceAll('{company}', company);
+  return welcome.language === 'hi-IN'
+    ? `${company} में आपका स्वागत है। हमारा कैटलॉग देखने के लिए धन्यवाद।`
+    : `Welcome to ${company}. Thank you for visiting our catalogue.`;
+}
 
 /** Tolerant parse of stored JSON: bad pages are dropped, a bad config falls back to defaults. */
 export function parseStoredPages(value: unknown): FlipbookPage[] {

@@ -44,6 +44,7 @@ function uploadToCloudinary(
 export const extensionOf = (name: string) => name.split('.').pop()?.toLowerCase() ?? '';
 
 export function formatsFor(purpose: MediaPurpose): readonly string[] {
+  if (purpose === 'audio') return MEDIA_RULES.AUDIO_FORMATS;
   return purpose === 'attachment' ? MEDIA_RULES.ATTACHMENT_FORMATS : MEDIA_RULES.IMAGE_FORMATS;
 }
 

@@ -7,6 +7,7 @@ import { LoggerModule } from 'nestjs-pino';
 import { AdminModule } from './admin/admin.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { AuthModule } from './auth/auth.module';
+import { FlipbooksModule } from './flipbooks/flipbooks.module';
 import { SitesModule } from './sites/sites.module';
 import { BillingModule } from './billing/billing.module';
 import { AppThrottlerGuard, JwtAuthGuard, RolesGuard } from './auth/guards';
@@ -93,6 +94,7 @@ const PROBE_PATHS = new Set(['/health', '/ready']);
     SellerModule,
     CmsModule,
     SitesModule,
+    FlipbooksModule,
     BillingModule,
     AdminModule,
   ],

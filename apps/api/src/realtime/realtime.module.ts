@@ -3,7 +3,7 @@ import { RealtimeController } from './realtime.controller';
 import { RealtimeService } from './realtime.service';
 import { TicketService } from './ticket.service';
 
-/** Emitter and tickets for live updates (ADR-0021). Global: any module may push an event. */
+/** Emitter and tickets for live updates (ADR-0026). Global: any module may push an event. */
 @Global()
 @Module({
   controllers: [RealtimeController],

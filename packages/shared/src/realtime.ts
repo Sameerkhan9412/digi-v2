@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { type Message, messageSchema } from './schemas/leads';
 
 /**
- * Live chat protocol (ADR-0021), shared by the API gateway, the web app and, later, the
+ * Live chat protocol (ADR-0026), shared by the API gateway, the web app and, later, the
  * Android app. Sockets only push: sending a message is still `POST /threads/{id}/messages`, so
  * every client works without a socket and the REST API stays the single source of truth.
  */

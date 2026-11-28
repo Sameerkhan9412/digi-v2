@@ -37,7 +37,7 @@ interface SocketData {
 const THREAD_CACHE_MS = 5 * 60_000;
 
 /**
- * Live channel for conversations (ADR-0021). It only pushes: messages are sent through the REST
+ * Live channel for conversations (ADR-0026). It only pushes: messages are sent through the REST
  * endpoint, which stores them first; sockets then deliver them. Clients that never connect, or
  * lose the connection, keep working by polling.
  *

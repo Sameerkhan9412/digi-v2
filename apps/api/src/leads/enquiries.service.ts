@@ -196,7 +196,7 @@ export class EnquiriesService {
       });
       return { ...created, firstMessageId: first.id };
     });
-    // Live: the seller's open inbox shows the enquiry as it arrives (ADR-0021).
+    // Live: the seller's open inbox shows the enquiry as it arrives (ADR-0026).
     void this.messaging.announce(enquiry.id, enquiry.firstMessageId);
 
     await this.analytics.track('enquiry', { companyId: company.id, productId: target?.id ?? null });

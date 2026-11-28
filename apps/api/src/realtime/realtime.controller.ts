@@ -23,7 +23,7 @@ export class RealtimeController {
     description:
       'Returns a single-use ticket (valid for one minute) to send as `auth.ticket` when opening ' +
       'the Socket.io connection at `/api/v1/socket`. Native apps may instead send their access ' +
-      'token as `auth.token`. Events are described in ADR-0021.',
+      'token as `auth.token`. Events are described in ADR-0026.',
   })
   @ApiOkEnvelope({ name: 'RealtimeTicket', schema: realtimeTicketSchema })
   @ApiErrorResponses(

@@ -53,7 +53,7 @@ const RULES: { pattern: RegExp; methods: Method[] }[] = [
     methods: ['GET', 'PATCH', 'POST'],
   },
   { pattern: /^seller\/site\/domain$/, methods: ['POST', 'DELETE'] },
-  // One-time ticket for the live-updates socket (ADR-0021).
+  // One-time ticket for the live-updates socket (ADR-0026).
   { pattern: /^realtime\/ticket$/, methods: ['POST'] },
   // Admin panel (ADR-0012). The API re-checks the ADMIN role against the database on every call.
   { pattern: /^admin(\/[\w-]+){1,3}$/, methods: ['GET', 'POST', 'PATCH', 'DELETE'] },

@@ -84,7 +84,7 @@ export class MediaService {
       }
       return `${this.cmsPrefix()}${new Date(now).toISOString().slice(0, 7)}`;
     }
-    if (purpose === 'product' || purpose === 'company') {
+    if (purpose === 'product' || purpose === 'company' || purpose === 'audio') {
       if (!user.companyId) {
         throw new AppException(
           ERROR_CODES.COMPANY_REQUIRED,
@@ -92,7 +92,8 @@ export class MediaService {
           HttpStatus.FORBIDDEN,
         );
       }
-      return `${this.root()}/companies/${user.companyId}/${purpose === 'product' ? 'products' : 'profile'}`;
+      const folder = { product: 'products', company: 'profile', audio: 'flipbook' }[purpose];
+      return `${this.root()}/companies/${user.companyId}/${folder}`;
     }
     return `${this.root()}/users/${user.id}/${purpose === 'avatar' ? 'avatar' : 'attachments'}`;
   }
@@ -102,15 +103,20 @@ export class MediaService {
     const folder = this.folderFor(user, purpose, now);
     const { cloudName, apiKey, apiSecret } = this.credentials();
     const timestamp = Math.floor(now / 1000);
-    const allowedFormats = (
-      purpose === 'attachment' ? MEDIA_RULES.ATTACHMENT_FORMATS : MEDIA_RULES.IMAGE_FORMATS
-    ).join(',');
+    const formats =
+      {
+        attachment: MEDIA_RULES.ATTACHMENT_FORMATS,
+        audio: MEDIA_RULES.AUDIO_FORMATS,
+      }[purpose as 'attachment' | 'audio'] ?? MEDIA_RULES.IMAGE_FORMATS;
+    const allowedFormats = formats.join(',');
+    const resource =
+      { attachment: 'auto', audio: 'video' }[purpose as 'attachment' | 'audio'] ?? 'image';
     const signature = cloudinarySignature(
       { timestamp, folder, allowed_formats: allowedFormats },
       apiSecret,
     );
     return {
-      uploadUrl: `https://api.cloudinary.com/v1_1/${cloudName}/${purpose === 'attachment' ? 'auto' : 'image'}/upload`,
+      uploadUrl: `https://api.cloudinary.com/v1_1/${cloudName}/${resource}/upload`,
       cloudName,
       apiKey,
       timestamp,

@@ -122,7 +122,7 @@ function Bubble({
 
 /**
  * One conversation. New messages, typing and read receipts arrive live over the socket
- * (ADR-0021); when it is not connected the thread polls every 15 seconds instead. Opening a
+ * (ADR-0026); when it is not connected the thread polls every 15 seconds instead. Opening a
  * thread marks the other side's messages as read, so the unread badges are refreshed too.
  */
 export function Conversation({ thread, initial }: { thread: Thread; initial: Message[] }) {

@@ -1,6 +1,6 @@
 import { BUSINESS_TYPE_LABELS } from '@digimart/shared';
-import { Badge, PlanBadge, cn, EmptyState, Rating } from '@digimart/ui';
-import { Building2, CalendarDays, MapPin } from 'lucide-react';
+import { Badge, buttonClasses, PlanBadge, cn, EmptyState, Rating } from '@digimart/ui';
+import { BookOpen, Building2, CalendarDays, MapPin } from 'lucide-react';
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -21,6 +21,7 @@ import {
   type CompanyProfile,
 } from '@/lib/catalog';
 import { enquiryViewer } from '@/lib/enquiry';
+import { getPublicFlipbook } from '@/lib/flipbook';
 import { locationText, requirementHref, yearsSince } from '@/lib/format';
 import { organizationJsonLd } from '@/lib/seo';
 import { ReviewItem } from '../../product/[slug]/reviews';
@@ -151,7 +152,12 @@ function ContactTab({
 export default async function CompanyPage({ params, searchParams }: Props) {
   const { slug } = await params;
   const query = await searchParams;
-  const [company, user] = await Promise.all([getCompany(slug), getCurrentUser()]);
+  const [company, user, flipbook] = await Promise.all([
+    getCompany(slug),
+    getCurrentUser(),
+    // A flipbook is optional: a failure here must never break the profile.
+    getPublicFlipbook(slug).catch(() => null),
+  ]);
   if (!company) notFound();
   const viewer = enquiryViewer(user);
 
@@ -248,6 +254,15 @@ export default async function CompanyPage({ params, searchParams }: Props) {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-3">
+            {flipbook ? (
+              <Link
+                href={`/flipbook/${company.slug}`}
+                className={buttonClasses({ variant: 'neutral', size: 'md' })}
+              >
+                <BookOpen aria-hidden="true" className="size-4" />
+                View flipbook
+              </Link>
+            ) : null}
             <SaveButton
               type="companies"
               id={company.id}

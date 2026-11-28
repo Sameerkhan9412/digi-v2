@@ -164,13 +164,13 @@ export function FlipbookViewer({
       ? {
           width: embed
             ? 'min(100%, calc((100cqh - 90px) * 1.5))'
-            : 'min(100%, calc((100svh - 190px) * 1.5), 1100px)',
+            : 'min(100%, calc((100svh - 340px) * 1.5), 1100px)',
           aspectRatio: '3 / 2',
         }
       : {
           width: embed
             ? 'min(100%, calc((100cqh - 90px) * 0.75))'
-            : 'min(100%, calc((100svh - 190px) * 0.75), 560px)',
+            : 'min(100%, calc((100svh - 340px) * 0.75), 560px)',
           aspectRatio: '3 / 4',
         };
 

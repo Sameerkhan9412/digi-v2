@@ -7,7 +7,7 @@ export interface RoomEmitter {
 }
 
 /**
- * Lets any module push an event to a user's open sessions (ADR-0026) without knowing about
+ * Lets any module push an event to a user's open sessions (ADR-0021) without knowing about
  * sockets. The gateway attaches the server on start; until then, and when no socket is open,
  * emitting is a harmless no-op, because REST remains the source of truth.
  */

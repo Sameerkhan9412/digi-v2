@@ -8,7 +8,7 @@ import { RedisService } from '../redis/redis.service';
 const key = (ticket: string) => `rt:ticket:${createHash('sha256').update(ticket).digest('hex')}`;
 
 /**
- * One-time socket tickets (ADR-0026). The web app keeps its access token in an httpOnly cookie
+ * One-time socket tickets (ADR-0021). The web app keeps its access token in an httpOnly cookie
  * that scripts cannot read, so it asks the API (through the BFF, which adds the cookie) for a
  * ticket and hands that to the socket handshake. A ticket works once and expires in a minute,
  * so a leaked one is nearly useless, and the access token never reaches page JavaScript.

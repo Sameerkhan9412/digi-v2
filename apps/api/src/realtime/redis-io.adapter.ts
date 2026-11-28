@@ -6,7 +6,7 @@ import { type ServerOptions } from 'socket.io';
 import { type ApiEnv } from '../config/env';
 
 /**
- * Socket.io over Redis (ADR-0026): an event emitted on one API instance reaches sockets held by
+ * Socket.io over Redis (ADR-0021): an event emitted on one API instance reaches sockets held by
  * the others, so the API stays stateless behind a load balancer. CORS follows the HTTP API's
  * allow-list.
  */

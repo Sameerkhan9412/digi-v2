@@ -33,7 +33,7 @@ const idle: RealtimeContextValue = {
 const RealtimeContext = createContext<RealtimeContextValue>(idle);
 
 /**
- * Opens the live-updates socket for a signed-in visitor (ADR-0026). The access token stays in
+ * Opens the live-updates socket for a signed-in visitor (ADR-0021). The access token stays in
  * its httpOnly cookie: the browser asks the API, through the BFF, for a one-time ticket and
  * hands that to the socket. Every reconnect fetches a fresh ticket.
  *

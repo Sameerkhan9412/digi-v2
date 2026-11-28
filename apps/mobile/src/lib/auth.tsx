@@ -11,6 +11,7 @@ import { Platform } from 'react-native';
 import type { Schemas } from '@digimart/api-client';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, setSignedOutHandler, unwrap } from './api';
+import { registerForPush, unregisterPush } from './push';
 import { currentSession, loadSession, saveSession } from './session';
 
 type Me = Schemas['Me'];
@@ -54,6 +55,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })();
   }, [clear]);
 
+  // Register this phone for push once someone is signed in (and again after account switches).
+  const userId = user?.id;
+  useEffect(() => {
+    if (userId) void registerForPush();
+  }, [userId]);
+
   const adopt = useCallback(
     async (session: Schemas['AuthSession']) => {
       await saveSession({ accessToken: session.accessToken, refreshToken: session.refreshToken });
@@ -89,6 +96,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         );
       },
       signOut: async () => {
+        await unregisterPush();
         const session = currentSession();
         if (session) {
           await api

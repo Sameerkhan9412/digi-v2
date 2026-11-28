@@ -1,5 +1,10 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { ERROR_CODES, type Me } from '@digimart/shared';
+import {
+  ERROR_CODES,
+  MAX_DEVICES_PER_USER,
+  type Me,
+  type RegisterDeviceInput,
+} from '@digimart/shared';
 import { Prisma } from '@prisma/client';
 import { AppException } from '../common/errors/app.exception';
 import { PrismaService } from '../prisma/prisma.service';
@@ -46,6 +51,32 @@ export interface NewUserData {
 @Injectable()
 export class UsersService {
   constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * Remembers a phone for push notifications. A token belongs to one account at a time, so signing
+   * in as someone else on the same phone moves it, and old devices beyond the cap are dropped.
+   */
+  async registerDevice(userId: string, input: RegisterDeviceInput): Promise<void> {
+    await this.prisma.deviceToken.upsert({
+      where: { token: input.token },
+      create: { userId, token: input.token, platform: input.platform },
+      update: { userId, platform: input.platform, lastSeenAt: new Date() },
+    });
+    const surplus = await this.prisma.deviceToken.findMany({
+      where: { userId },
+      orderBy: { lastSeenAt: 'desc' },
+      skip: MAX_DEVICES_PER_USER,
+      select: { id: true },
+    });
+    if (surplus.length > 0) {
+      await this.prisma.deviceToken.deleteMany({ where: { id: { in: surplus.map((d) => d.id) } } });
+    }
+  }
+
+  /** Stops pushes to a phone (sign-out). Only removes the caller's own token. */
+  async removeDevice(userId: string, token: string): Promise<void> {
+    await this.prisma.deviceToken.deleteMany({ where: { userId, token } });
+  }
 
   async findById(id: string): Promise<MeRecord> {
     const user = await this.prisma.user.findUnique({ where: { id }, select: meSelect });

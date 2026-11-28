@@ -29,6 +29,10 @@ export const workerEnvSchema = z.object({
   /** Public web origin, used for links inside emails. */
   WEB_URL: z.url().default('http://localhost:3000'),
   WHATSAPP_ENABLED: booleanString.default(false),
+  /** Mobile push through the Expo push service. Turn off to skip sending (e.g. in tests). */
+  PUSH_ENABLED: booleanString.default(true),
+  /** Optional Expo access token; only needed if enhanced push security is switched on in Expo. */
+  EXPO_ACCESS_TOKEN: z.string().min(10).optional(),
 
   /** Error tracking (ADR-0013); read by src/instrument.ts, validated here. */
   ...sentryEnv,

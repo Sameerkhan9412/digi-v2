@@ -6,6 +6,7 @@ import { type RenderedEmail } from '../email/templates';
 import { type PrismaService } from '../prisma/prisma.service';
 import { NotificationDispatcher } from './dispatcher';
 import { assertNotificationJob } from './notifications.processor';
+import { type PushService } from './push.service';
 
 const baseEnv = {
   REDIS_URL: 'redis://localhost:6379',
@@ -20,6 +21,7 @@ function setup(
     prefs?: { email: boolean; inApp: boolean; push: boolean } | null;
     existing?: boolean;
     whatsapp?: boolean;
+    pushAccepted?: number;
   } = {},
 ) {
   const notifications: Record<string, unknown>[] = [];
@@ -49,13 +51,15 @@ function setup(
       return Promise.resolve();
     }),
   };
+  const push = { send: jest.fn().mockResolvedValue(options.pushAccepted ?? 0) };
   const env = loadWorkerEnv({ ...baseEnv, WHATSAPP_ENABLED: options.whatsapp ? 'true' : 'false' });
   const dispatcher = new NotificationDispatcher(
     env,
     prisma as unknown as PrismaService,
     mailer as unknown as MailerService,
+    push as unknown as PushService,
   );
-  return { dispatcher, prisma, notifications, sent };
+  return { dispatcher, prisma, notifications, sent, push };
 }
 
 const job: NotificationJob = {
@@ -132,16 +136,44 @@ describe('NotificationDispatcher', () => {
     expect(sent).toHaveLength(1);
   });
 
-  it('keeps push unavailable and WhatsApp off behind its flag', async () => {
+  it('keeps WhatsApp off behind its flag', async () => {
     const off = await setup().dispatcher.dispatch(job);
     expect(off.skipped).toEqual(
-      expect.arrayContaining([
-        { channel: 'push', reason: 'not available yet' },
-        { channel: 'whatsapp', reason: 'disabled' },
-      ]),
+      expect.arrayContaining([{ channel: 'whatsapp', reason: 'disabled' }]),
     );
     const on = await setup({ whatsapp: true }).dispatcher.dispatch(job);
     expect(on.delivered).not.toContain('whatsapp');
+  });
+
+  it('pushes to the phones of a signed-in user with the notification link', async () => {
+    const { dispatcher, push } = setup({ pushAccepted: 2 });
+    const result = await dispatcher.dispatch(job);
+    expect(result.delivered).toContain('push');
+    expect(push.send).toHaveBeenCalledWith('u1', {
+      title: job.title,
+      body: job.body,
+      link: '/seller/enquiries/e1',
+    });
+  });
+
+  it('reports no device when nothing accepted the push', async () => {
+    const result = await setup({ pushAccepted: 0 }).dispatcher.dispatch(job);
+    expect(result.skipped).toContainEqual({ channel: 'push', reason: 'no registered device' });
+  });
+
+  it('does not push when switched off, on a retry, or for guests', async () => {
+    const off = setup({ prefs: { email: true, inApp: true, push: false } });
+    expect((await off.dispatcher.dispatch(job)).skipped).toContainEqual({
+      channel: 'push',
+      reason: 'switched off',
+    });
+    const retry = setup();
+    await retry.dispatcher.dispatch(job, { isRetry: true });
+    const guest = setup({ user: null });
+    await guest.dispatcher.dispatch({ ...job, userId: undefined, email: 'guest@buyer.example' });
+    expect(off.push.send).not.toHaveBeenCalled();
+    expect(retry.push.send).not.toHaveBeenCalled();
+    expect(guest.push.send).not.toHaveBeenCalled();
   });
 });
 

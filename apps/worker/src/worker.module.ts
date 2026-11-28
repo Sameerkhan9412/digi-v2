@@ -12,6 +12,7 @@ import { LeadsProcessor } from './leads/leads.processor';
 import { MediaProcessor } from './media/media.processor';
 import { ProductImageImporter } from './media/product-images';
 import { NotificationDispatcher } from './notifications/dispatcher';
+import { PushService } from './notifications/push.service';
 import { NotificationsProcessor } from './notifications/notifications.processor';
 import { PrismaModule } from './prisma/prisma.service';
 import { SystemProcessor } from './processors/system.processor';
@@ -43,6 +44,7 @@ import { RedisModule } from './redis/redis-connection';
     MailerService,
     EmailProcessor,
     NotificationDispatcher,
+    PushService,
     NotificationsProcessor,
     LeadMatcher,
     LeadsProcessor,

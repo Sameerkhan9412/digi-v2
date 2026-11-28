@@ -1,4 +1,5 @@
 import type { paths, Schemas } from '@digimart/api-client';
+import { type FlipbookPage, parseStoredPages } from '@digimart/shared';
 import { authed, one, page } from './account';
 
 /** Server-side fetchers for the seller workspace (never cached; viewer-specific). */
@@ -10,6 +11,9 @@ export type SellerProductRow = Schemas['SellerProductRowList'][number];
 export type SellerProductDetail = Schemas['SellerProductDetail'];
 export type SellerEnquiryDetail = Schemas['SellerEnquiryDetail'];
 export type SellerLead = Schemas['SellerLeadList'][number];
+export type SellerFlipbook = Omit<Schemas['SellerFlipbook'], 'pages'> & {
+  pages: FlipbookPage[];
+};
 
 type Query<P extends keyof paths> = paths[P] extends { get: { parameters: { query?: infer Q } } }
   ? NonNullable<Q>
@@ -95,4 +99,12 @@ export async function getSellerSitePreview(): Promise<SellerSitePreview | null> 
   const path = '/seller/website';
   const api = await authed(path);
   return one(await api.GET('/api/v1/seller/site/preview'), path);
+}
+
+export async function getSellerFlipbook(): Promise<SellerFlipbook | null> {
+  const path = '/seller/flipbook';
+  const api = await authed(path);
+  const data = one(await api.GET('/api/v1/seller/flipbook'), path);
+  if (!data) return null;
+  return { ...data, pages: parseStoredPages(data.pages) };
 }

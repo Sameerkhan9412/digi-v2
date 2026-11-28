@@ -1695,6 +1695,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/flipbooks/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A company's published flipbook with the products on its pages
+         * @description Only published flipbooks of approved companies on an Export Package or above. Contact details are not included: visitors enquire through the company page.
+         */
+        get: operations["getFlipbook"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/flipbook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My flipbook: pages, settings, publish state and what blocks publishing
+         * @description Before the first save, `pages` holds an auto-built draft from the catalogue.
+         */
+        get: operations["getSellerFlipbook"];
+        /**
+         * Save the flipbook draft (pages and settings replace what is saved)
+         * @description Images and the music file must be your own uploads; product pages may only use your own products.
+         */
+        put: operations["saveSellerFlipbook"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/flipbook/auto-pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Build pages from the catalogue (not saved)
+         * @description A cover, an about page, product pages (4 per page) and a contact page.
+         */
+        post: operations["buildFlipbookPages"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/flipbook/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish the saved flipbook */
+        post: operations["publishSellerFlipbook"];
+        /** Take the flipbook offline */
+        delete: operations["unpublishSellerFlipbook"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/dashboard": {
         parameters: {
             query?: never;
@@ -4054,6 +4136,46 @@ export interface components {
         FeatureProductInput: {
             featured: boolean;
         };
+        FlipbookPages: ({
+            id: string;
+            /** @enum {string} */
+            type: "cover";
+            title: string;
+            subtitle?: string;
+            image?: {
+                /** Format: uri */
+                url: string;
+                publicId: string;
+            };
+        } | {
+            id: string;
+            /** @enum {string} */
+            type: "text";
+            heading: string;
+            body: string;
+        } | {
+            id: string;
+            /** @enum {string} */
+            type: "products";
+            heading?: string;
+            productIds: string[];
+        } | {
+            id: string;
+            /** @enum {string} */
+            type: "image";
+            image: {
+                /** Format: uri */
+                url: string;
+                publicId: string;
+            };
+            caption?: string;
+        } | {
+            id: string;
+            /** @enum {string} */
+            type: "contact";
+            heading: string;
+            note?: string;
+        })[];
         GoogleSignInInput: {
             idToken: string;
             deviceName?: string;
@@ -4640,6 +4762,56 @@ export interface components {
                 count: number;
             };
         }[];
+        PublicFlipbook: {
+            title: string;
+            config: {
+                /**
+                 * @default ocean
+                 * @enum {string}
+                 */
+                theme: "ocean" | "forest" | "royal" | "sunset" | "graphite";
+                /**
+                 * @default split
+                 * @enum {string}
+                 */
+                coverStyle: "image" | "split" | "plain";
+                /**
+                 * @default paper
+                 * @enum {string}
+                 */
+                pageSound: "paper" | "soft" | "book" | "none";
+                /**
+                 * @default none
+                 * @enum {string}
+                 */
+                music: "none" | "calm" | "warm" | "bright" | "custom";
+                /** @default 0.35 */
+                musicVolume: number;
+                /** @default null */
+                musicFile: {
+                    /** Format: uri */
+                    url: string;
+                    publicId: string;
+                } | null;
+            };
+            pages: unknown[];
+            company: {
+                name: string;
+                slug: string;
+                logo: string | null;
+                city: string | null;
+                state: string | null;
+                isVerified: boolean;
+            };
+            products: {
+                id: string;
+                slug: string;
+                name: string;
+                image: string | null;
+                brand: string | null;
+                priceLabel: string | null;
+            }[];
+        };
         Quotation: {
             id: string;
             /** @enum {string} */
@@ -5142,6 +5314,65 @@ export interface components {
             message: string;
             quotationIds: string[];
         };
+        SellerFlipbook: {
+            exists: boolean;
+            /** @enum {string} */
+            status: "DRAFT" | "PUBLISHED";
+            title: string;
+            pages: unknown[];
+            config: {
+                /**
+                 * @default ocean
+                 * @enum {string}
+                 */
+                theme: "ocean" | "forest" | "royal" | "sunset" | "graphite";
+                /**
+                 * @default split
+                 * @enum {string}
+                 */
+                coverStyle: "image" | "split" | "plain";
+                /**
+                 * @default paper
+                 * @enum {string}
+                 */
+                pageSound: "paper" | "soft" | "book" | "none";
+                /**
+                 * @default none
+                 * @enum {string}
+                 */
+                music: "none" | "calm" | "warm" | "bright" | "custom";
+                /** @default 0.35 */
+                musicVolume: number;
+                /** @default null */
+                musicFile: {
+                    /** Format: uri */
+                    url: string;
+                    publicId: string;
+                } | null;
+            };
+            slug: string;
+            publicPath: string;
+            company: {
+                name: string;
+                logo: string | null;
+                city: string | null;
+                state: string | null;
+            };
+            planName: string | null;
+            planTier: number;
+            minTier: number;
+            canPublish: boolean;
+            blockers: {
+                /** @enum {string} */
+                code: "COMPANY_NOT_APPROVED" | "PLAN_REQUIRED" | "NO_PAGES";
+                message: string;
+            }[];
+            products: {
+                id: string;
+                name: string;
+                image: string | null;
+            }[];
+        };
         SellerLeadList: {
             id: string;
             title: string;
@@ -5480,7 +5711,7 @@ export interface components {
         };
         SignUploadInput: {
             /** @enum {string} */
-            purpose: "product" | "company" | "avatar" | "attachment" | "cms";
+            purpose: "product" | "company" | "avatar" | "attachment" | "cms" | "audio";
         };
         SimilarProducts: {
             similar: {
@@ -5991,6 +6222,79 @@ export interface components {
             answer?: string;
             isActive?: boolean;
             sortOrder?: number;
+        };
+        UpdateFlipbookInput: {
+            title: string;
+            pages: ({
+                id: string;
+                /** @enum {string} */
+                type: "cover";
+                title: string;
+                subtitle?: string;
+                image?: {
+                    /** Format: uri */
+                    url: string;
+                    publicId: string;
+                };
+            } | {
+                id: string;
+                /** @enum {string} */
+                type: "text";
+                heading: string;
+                body: string;
+            } | {
+                id: string;
+                /** @enum {string} */
+                type: "products";
+                heading?: string;
+                productIds: string[];
+            } | {
+                id: string;
+                /** @enum {string} */
+                type: "image";
+                image: {
+                    /** Format: uri */
+                    url: string;
+                    publicId: string;
+                };
+                caption?: string;
+            } | {
+                id: string;
+                /** @enum {string} */
+                type: "contact";
+                heading: string;
+                note?: string;
+            })[];
+            config: {
+                /**
+                 * @default ocean
+                 * @enum {string}
+                 */
+                theme: "ocean" | "forest" | "royal" | "sunset" | "graphite";
+                /**
+                 * @default split
+                 * @enum {string}
+                 */
+                coverStyle: "image" | "split" | "plain";
+                /**
+                 * @default paper
+                 * @enum {string}
+                 */
+                pageSound: "paper" | "soft" | "book" | "none";
+                /**
+                 * @default none
+                 * @enum {string}
+                 */
+                music: "none" | "calm" | "warm" | "bright" | "custom";
+                /** @default 0.35 */
+                musicVolume: number;
+                /** @default null */
+                musicFile: {
+                    /** Format: uri */
+                    url: string;
+                    publicId: string;
+                } | null;
+            };
         };
         UpdateMeInput: {
             name?: string;
@@ -10054,6 +10358,210 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    getFlipbook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["PublicFlipbook"];
+                        meta: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description FLIPBOOK_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    getSellerFlipbook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["SellerFlipbook"];
+                        meta: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description FORBIDDEN / COMPANY_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    saveSellerFlipbook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateFlipbookInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["SellerFlipbook"];
+                        meta: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description FLIPBOOK_PLAN_REQUIRED / COMPANY_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    buildFlipbookPages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["FlipbookPages"];
+                        meta: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description FORBIDDEN / COMPANY_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    publishSellerFlipbook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["SellerFlipbook"];
+                        meta: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description FLIPBOOK_CANNOT_PUBLISH */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    unpublishSellerFlipbook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["SellerFlipbook"];
+                        meta: {
+                            [key: string]: unknown;
+                        };
+                    };
                 };
             };
         };

@@ -168,6 +168,7 @@ export const MEDIA_RULES = {
   MAX_FILE_BYTES: 5 * 1024 * 1024,
   IMAGE_FORMATS: ['jpg', 'jpeg', 'png', 'webp'],
   ATTACHMENT_FORMATS: ['jpg', 'jpeg', 'png', 'webp', 'pdf'],
+  AUDIO_FORMATS: ['mp3', 'm4a', 'ogg', 'wav'],
   SIGNATURE_TTL_SECONDS: 3600,
 } as const;
 

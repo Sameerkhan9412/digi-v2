@@ -7049,6 +7049,320 @@
         ]
       }
     },
+    "/api/v1/flipbooks/{slug}": {
+      "get": {
+        "description": "Only published flipbooks of approved companies on an Export Package or above. Contact details are not included: visitors enquire through the company page.",
+        "operationId": "getFlipbook",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PublicFlipbook"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FLIPBOOK_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "A company's published flipbook with the products on its pages",
+        "tags": [
+          "flipbooks"
+        ]
+      }
+    },
+    "/api/v1/seller/flipbook": {
+      "get": {
+        "description": "Before the first save, `pages` holds an auto-built draft from the catalogue.",
+        "operationId": "getSellerFlipbook",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SellerFlipbook"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN / COMPANY_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessToken": []
+          }
+        ],
+        "summary": "My flipbook: pages, settings, publish state and what blocks publishing",
+        "tags": [
+          "seller"
+        ]
+      },
+      "put": {
+        "description": "Images and the music file must be your own uploads; product pages may only use your own products.",
+        "operationId": "saveSellerFlipbook",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateFlipbookInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SellerFlipbook"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FLIPBOOK_PLAN_REQUIRED / COMPANY_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessToken": []
+          }
+        ],
+        "summary": "Save the flipbook draft (pages and settings replace what is saved)",
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/api/v1/seller/flipbook/auto-pages": {
+      "post": {
+        "description": "A cover, an about page, product pages (4 per page) and a contact page.",
+        "operationId": "buildFlipbookPages",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/FlipbookPages"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN / COMPANY_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessToken": []
+          }
+        ],
+        "summary": "Build pages from the catalogue (not saved)",
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/api/v1/seller/flipbook/publish": {
+      "post": {
+        "operationId": "publishSellerFlipbook",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SellerFlipbook"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "FLIPBOOK_CANNOT_PUBLISH",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessToken": []
+          }
+        ],
+        "summary": "Publish the saved flipbook",
+        "tags": [
+          "seller"
+        ]
+      },
+      "delete": {
+        "operationId": "unpublishSellerFlipbook",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SellerFlipbook"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessToken": []
+          }
+        ],
+        "summary": "Take the flipbook offline",
+        "tags": [
+          "seller"
+        ]
+      }
+    },
     "/api/v1/admin/dashboard": {
       "get": {
         "operationId": "getAdminDashboard",
@@ -19155,6 +19469,207 @@
           "featured"
         ]
       },
+      "FlipbookPages": {
+        "type": "array",
+        "items": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "cover"
+                  ]
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "subtitle": {
+                  "type": "string",
+                  "maxLength": 160
+                },
+                "image": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "publicId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 255
+                    }
+                  },
+                  "required": [
+                    "url",
+                    "publicId"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "id",
+                "type",
+                "title"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "text"
+                  ]
+                },
+                "heading": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "body": {
+                  "type": "string",
+                  "maxLength": 1200
+                }
+              },
+              "required": [
+                "id",
+                "type",
+                "heading",
+                "body"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "products"
+                  ]
+                },
+                "heading": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "productIds": {
+                  "minItems": 1,
+                  "maxItems": 4,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "type",
+                "productIds"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "image"
+                  ]
+                },
+                "image": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "publicId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 255
+                    }
+                  },
+                  "required": [
+                    "url",
+                    "publicId"
+                  ],
+                  "additionalProperties": false
+                },
+                "caption": {
+                  "type": "string",
+                  "maxLength": 200
+                }
+              },
+              "required": [
+                "id",
+                "type",
+                "image"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "contact"
+                  ]
+                },
+                "heading": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "note": {
+                  "type": "string",
+                  "maxLength": 400
+                }
+              },
+              "required": [
+                "id",
+                "type",
+                "heading"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
       "GoogleSignInInput": {
         "type": "object",
         "properties": {
@@ -21829,6 +22344,182 @@
           "additionalProperties": false
         }
       },
+      "PublicFlipbook": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "config": {
+            "type": "object",
+            "properties": {
+              "theme": {
+                "default": "ocean",
+                "type": "string",
+                "enum": [
+                  "ocean",
+                  "forest",
+                  "royal",
+                  "sunset",
+                  "graphite"
+                ]
+              },
+              "coverStyle": {
+                "default": "split",
+                "type": "string",
+                "enum": [
+                  "image",
+                  "split",
+                  "plain"
+                ]
+              },
+              "pageSound": {
+                "default": "paper",
+                "type": "string",
+                "enum": [
+                  "paper",
+                  "soft",
+                  "book",
+                  "none"
+                ]
+              },
+              "music": {
+                "default": "none",
+                "type": "string",
+                "enum": [
+                  "none",
+                  "calm",
+                  "warm",
+                  "bright",
+                  "custom"
+                ]
+              },
+              "musicVolume": {
+                "default": 0.35,
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "musicFile": {
+                "default": null,
+                "nullable": true,
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "format": "uri"
+                  },
+                  "publicId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  }
+                },
+                "required": [
+                  "url",
+                  "publicId"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "theme",
+              "coverStyle",
+              "pageSound",
+              "music",
+              "musicVolume",
+              "musicFile"
+            ],
+            "additionalProperties": false
+          },
+          "pages": {
+            "type": "array",
+            "items": {}
+          },
+          "company": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "slug": {
+                "type": "string"
+              },
+              "logo": {
+                "nullable": true,
+                "type": "string"
+              },
+              "city": {
+                "nullable": true,
+                "type": "string"
+              },
+              "state": {
+                "nullable": true,
+                "type": "string"
+              },
+              "isVerified": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "name",
+              "slug",
+              "logo",
+              "city",
+              "state",
+              "isVerified"
+            ],
+            "additionalProperties": false
+          },
+          "products": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "image": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "brand": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "priceLabel": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "slug",
+                "name",
+                "image",
+                "brand",
+                "priceLabel"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "title",
+          "config",
+          "pages",
+          "company",
+          "products"
+        ],
+        "additionalProperties": false
+      },
       "Quotation": {
         "type": "object",
         "properties": {
@@ -24186,6 +24877,226 @@
         ],
         "additionalProperties": false
       },
+      "SellerFlipbook": {
+        "type": "object",
+        "properties": {
+          "exists": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "PUBLISHED"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "pages": {
+            "type": "array",
+            "items": {}
+          },
+          "config": {
+            "type": "object",
+            "properties": {
+              "theme": {
+                "default": "ocean",
+                "type": "string",
+                "enum": [
+                  "ocean",
+                  "forest",
+                  "royal",
+                  "sunset",
+                  "graphite"
+                ]
+              },
+              "coverStyle": {
+                "default": "split",
+                "type": "string",
+                "enum": [
+                  "image",
+                  "split",
+                  "plain"
+                ]
+              },
+              "pageSound": {
+                "default": "paper",
+                "type": "string",
+                "enum": [
+                  "paper",
+                  "soft",
+                  "book",
+                  "none"
+                ]
+              },
+              "music": {
+                "default": "none",
+                "type": "string",
+                "enum": [
+                  "none",
+                  "calm",
+                  "warm",
+                  "bright",
+                  "custom"
+                ]
+              },
+              "musicVolume": {
+                "default": 0.35,
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "musicFile": {
+                "default": null,
+                "nullable": true,
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "format": "uri"
+                  },
+                  "publicId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  }
+                },
+                "required": [
+                  "url",
+                  "publicId"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "theme",
+              "coverStyle",
+              "pageSound",
+              "music",
+              "musicVolume",
+              "musicFile"
+            ],
+            "additionalProperties": false
+          },
+          "slug": {
+            "type": "string"
+          },
+          "publicPath": {
+            "type": "string"
+          },
+          "company": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "logo": {
+                "nullable": true,
+                "type": "string"
+              },
+              "city": {
+                "nullable": true,
+                "type": "string"
+              },
+              "state": {
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "logo",
+              "city",
+              "state"
+            ],
+            "additionalProperties": false
+          },
+          "planName": {
+            "nullable": true,
+            "type": "string"
+          },
+          "planTier": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "minTier": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "canPublish": {
+            "type": "boolean"
+          },
+          "blockers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "COMPANY_NOT_APPROVED",
+                    "PLAN_REQUIRED",
+                    "NO_PAGES"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "products": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "image": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "image"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "exists",
+          "status",
+          "title",
+          "pages",
+          "config",
+          "slug",
+          "publicPath",
+          "company",
+          "planName",
+          "planTier",
+          "minTier",
+          "canPublish",
+          "blockers",
+          "products"
+        ],
+        "additionalProperties": false
+      },
       "SellerLeadList": {
         "type": "array",
         "items": {
@@ -25567,7 +26478,8 @@
               "company",
               "avatar",
               "attachment",
-              "cms"
+              "cms",
+              "audio"
             ]
           }
         },
@@ -27679,6 +28591,290 @@
             "maximum": 100000
           }
         }
+      },
+      "UpdateFlipbookInput": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "pages": {
+            "minItems": 1,
+            "maxItems": 40,
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "cover"
+                      ]
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "subtitle": {
+                      "type": "string",
+                      "maxLength": 160
+                    },
+                    "image": {
+                      "type": "object",
+                      "properties": {
+                        "url": {
+                          "type": "string",
+                          "format": "uri"
+                        },
+                        "publicId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 255
+                        }
+                      },
+                      "required": [
+                        "url",
+                        "publicId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type",
+                    "title"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "text"
+                      ]
+                    },
+                    "heading": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "body": {
+                      "type": "string",
+                      "maxLength": 1200
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type",
+                    "heading",
+                    "body"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "products"
+                      ]
+                    },
+                    "heading": {
+                      "type": "string",
+                      "maxLength": 80
+                    },
+                    "productIds": {
+                      "minItems": 1,
+                      "maxItems": 4,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type",
+                    "productIds"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "image"
+                      ]
+                    },
+                    "image": {
+                      "type": "object",
+                      "properties": {
+                        "url": {
+                          "type": "string",
+                          "format": "uri"
+                        },
+                        "publicId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 255
+                        }
+                      },
+                      "required": [
+                        "url",
+                        "publicId"
+                      ]
+                    },
+                    "caption": {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type",
+                    "image"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "contact"
+                      ]
+                    },
+                    "heading": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "note": {
+                      "type": "string",
+                      "maxLength": 400
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type",
+                    "heading"
+                  ]
+                }
+              ]
+            }
+          },
+          "config": {
+            "type": "object",
+            "properties": {
+              "theme": {
+                "default": "ocean",
+                "type": "string",
+                "enum": [
+                  "ocean",
+                  "forest",
+                  "royal",
+                  "sunset",
+                  "graphite"
+                ]
+              },
+              "coverStyle": {
+                "default": "split",
+                "type": "string",
+                "enum": [
+                  "image",
+                  "split",
+                  "plain"
+                ]
+              },
+              "pageSound": {
+                "default": "paper",
+                "type": "string",
+                "enum": [
+                  "paper",
+                  "soft",
+                  "book",
+                  "none"
+                ]
+              },
+              "music": {
+                "default": "none",
+                "type": "string",
+                "enum": [
+                  "none",
+                  "calm",
+                  "warm",
+                  "bright",
+                  "custom"
+                ]
+              },
+              "musicVolume": {
+                "default": 0.35,
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "musicFile": {
+                "default": null,
+                "nullable": true,
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "format": "uri"
+                  },
+                  "publicId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  }
+                },
+                "required": [
+                  "url",
+                  "publicId"
+                ]
+              }
+            }
+          }
+        },
+        "required": [
+          "title",
+          "pages",
+          "config"
+        ]
       },
       "UpdateMeInput": {
         "type": "object",

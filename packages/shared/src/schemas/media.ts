@@ -1,7 +1,14 @@
 import { z } from 'zod';
 
-/** `cms` (admins only): banners, brand logos, category images, testimonial avatars. */
-export const MEDIA_PURPOSES = ['product', 'company', 'avatar', 'attachment', 'cms'] as const;
+/** `audio` (sellers): flipbook background music. `cms` (admins only): banners, brand logos, category images, testimonial avatars. */
+export const MEDIA_PURPOSES = [
+  'product',
+  'company',
+  'avatar',
+  'attachment',
+  'cms',
+  'audio',
+] as const;
 export type MediaPurpose = (typeof MEDIA_PURPOSES)[number];
 
 /** POST /media/sign */

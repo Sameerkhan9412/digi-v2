@@ -55,6 +55,11 @@ enum CompanyStatus {
   SUSPENDED
 }
 
+enum FlipbookStatus {
+  DRAFT
+  PUBLISHED
+}
+
 enum SiteStatus {
   DRAFT
   PUBLISHED
@@ -407,6 +412,7 @@ model Company {
   dailyStats         CompanyDailyStat[]
   productDailyStats  ProductDailyStat[]
   leadMatches        LeadMatch[]
+  flipbook           Flipbook?
 
   @@index([status])
   @@index([city])
@@ -1136,4 +1142,22 @@ model NotificationPreference {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, type])
+}
+
+/// An exporter's animated catalogue (ADR-0021). One per company; pages and settings are JSON
+/// validated by the shared Zod schemas.
+model Flipbook {
+  id          String         @id @default(cuid())
+  companyId   String         @unique
+  title       String
+  status      FlipbookStatus @default(DRAFT)
+  pages       Json
+  config      Json
+  publishedAt DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([status])
 }

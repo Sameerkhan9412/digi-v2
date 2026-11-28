@@ -2,6 +2,7 @@ import { buttonClasses } from '@digimart/ui';
 import {
   BarChart3,
   Bell,
+  BookOpen,
   Building2,
   CreditCard,
   ClipboardList,
@@ -33,6 +34,7 @@ const NAV: DashboardNavItem[] = [
   { href: '/messages', label: 'Messages', icon: <MessageSquare /> },
   { href: '/seller/profile', label: 'Company profile', icon: <Building2 /> },
   { href: '/seller/website', label: 'My website', icon: <Globe /> },
+  { href: '/seller/flipbook', label: 'Flipbook', icon: <BookOpen /> },
   { href: '/seller/billing', label: 'Plan & billing', icon: <CreditCard /> },
   { href: '/account/notifications', label: 'Notifications', icon: <Bell /> },
 ];

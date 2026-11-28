@@ -11,7 +11,7 @@
     "splash": {
       "image": "./assets/icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#E8EEF1"
+      "backgroundColor": "#FFFFFF"
     },
     "ios": {
       "bundleIdentifier": "in.digimart360.app",
@@ -20,8 +20,8 @@
     "android": {
       "package": "in.digimart360.app",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/icon.png",
-        "backgroundColor": "#E8EEF1"
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#FFFFFF"
       }
     },
     "plugins": [
@@ -39,7 +39,16 @@
     },
     "extra": {
       "apiUrl": "https://api.digimart360.in",
-      "siteUrl": "https://digimart360.in"
-    }
+      "siteUrl": "https://digimart360.in",
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "eb831ee7-183f-481e-8acc-92b566447446"
+      }
+    },
+    "owner": "sameermalikk"
   }
 }

@@ -10,7 +10,8 @@
     "ios": "expo start --ios",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "eas-build-post-install": "pnpm --filter @digimart/shared build && pnpm --filter @digimart/api-client build"
   },
   "dependencies": {
     "@digimart/api-client": "workspace:*",

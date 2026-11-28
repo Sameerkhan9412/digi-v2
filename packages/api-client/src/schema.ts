@@ -4183,7 +4183,7 @@ export interface components {
              * @default WEB
              * @enum {string}
              */
-            platform: "WEB" | "ANDROID";
+            platform: "WEB" | "ANDROID" | "IOS";
         };
         Home: {
             banners: {
@@ -4565,7 +4565,7 @@ export interface components {
              * @default WEB
              * @enum {string}
              */
-            platform: "WEB" | "ANDROID";
+            platform: "WEB" | "ANDROID" | "IOS";
         };
         PageMeta: {
             limit: number;
@@ -4582,7 +4582,7 @@ export interface components {
              * @default WEB
              * @enum {string}
              */
-            platform: "WEB" | "ANDROID";
+            platform: "WEB" | "ANDROID" | "IOS";
         };
         PaymentRowList: {
             id: string;

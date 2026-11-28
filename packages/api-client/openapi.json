@@ -19688,7 +19688,8 @@
             "type": "string",
             "enum": [
               "WEB",
-              "ANDROID"
+              "ANDROID",
+              "IOS"
             ]
           }
         },
@@ -21420,7 +21421,8 @@
             "type": "string",
             "enum": [
               "WEB",
-              "ANDROID"
+              "ANDROID",
+              "IOS"
             ]
           }
         },
@@ -21488,7 +21490,8 @@
             "type": "string",
             "enum": [
               "WEB",
-              "ANDROID"
+              "ANDROID",
+              "IOS"
             ]
           }
         },

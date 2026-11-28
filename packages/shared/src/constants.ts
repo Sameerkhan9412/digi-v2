@@ -12,7 +12,7 @@ export const PAGINATION = {
 } as const;
 
 export const USER_ROLES = ['BUYER', 'SELLER', 'ADMIN'] as const;
-export const CLIENT_PLATFORMS = ['WEB', 'ANDROID'] as const;
+export const CLIENT_PLATFORMS = ['WEB', 'ANDROID', 'IOS'] as const;
 export type ClientPlatform = (typeof CLIENT_PLATFORMS)[number];
 export type UserRole = (typeof USER_ROLES)[number];
 

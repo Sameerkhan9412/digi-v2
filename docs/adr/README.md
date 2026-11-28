@@ -30,5 +30,6 @@ Each major decision gets a short, numbered record. Records are immutable once ac
 | [0024](0024-production-deploy.md)               | Production deploy from release tags, with one approval                       | Accepted |
 | [0025](0025-bulk-upload-photos-and-updates.md)  | Bulk upload: photo links and updating existing products                      | Accepted |
 | [0026](0026-exporter-flipbooks.md)              | Exporter flipbooks: animated catalogue with sound, PDF import and sharing    | Accepted |
+| [0027](0027-mobile-app.md)                      | iOS and Android app with Expo (React Native)                                 | Accepted |
 
 Template: copy `0001`, keep the headings (Context, Decision, Consequences).

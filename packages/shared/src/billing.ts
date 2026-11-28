@@ -383,7 +383,7 @@ export const VISIBILITY_RULES = {
   /** Platinum: the seller's logo appears in the homepage Premium Brands strip. */
   BRANDS_MIN_TIER: PLAN_TIERS.PLATINUM,
   /** At most this many products per seller in the homepage carousel (fair rotation). */
-  FEATURED_PER_SELLER: 2,
+  FEATURED_PER_SELLER: 3,
   /** Search relevance multiplier by tier (relevance still wins; this breaks near-ties). */
   SEARCH_BOOST: { 0: 1, 1: 1, 2: 1.3, 3: 1.5 } as Record<PlanTier, number>,
 } as const;

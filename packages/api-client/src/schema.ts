@@ -2628,6 +2628,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/crm/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller’s CRM role and data scope (ADMIN, SALES_MANAGER, TELECALLER or VIEWER) */
+        get: operations["getCrmMe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/crm/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live CRM statistics, charts and executive performance
+         * @description Telecallers see only their own leads; admins, sales managers and viewers see everything. Sales come from Razorpay-verified payments only.
+         */
+        get: operations["getCrmDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/crm/leads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * CRM lead table with views, filters, search and sorting
+         * @description `view=call_first` returns the Call First queue in priority order with the reason for each lead.
+         */
+        get: operations["listCrmLeads"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4101,6 +4158,111 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         }[];
+        CrmDashboard: {
+            /** @enum {string} */
+            scope: "ALL" | "OWN";
+            totals: {
+                customers: number;
+                leads: number;
+                newToday: number;
+                unassigned: number;
+                converted: number;
+                conversionRate: number;
+            };
+            temperatures: {
+                superHot: number;
+                hot: number;
+                warm: number;
+                cold: number;
+                unscored: number;
+            };
+            followUps: {
+                pending: number;
+                callbacksToday: number;
+                overdue: number;
+            };
+            intent: {
+                membershipInterested: number;
+                checkoutAbandoned: number;
+                paymentFailed: number;
+                callFirst: number;
+            };
+            sales: {
+                count: number;
+                amountPaise: number;
+            };
+            charts: {
+                registrations: {
+                    day: string;
+                    count: number;
+                }[];
+                activity: {
+                    day: string;
+                    count: number;
+                }[];
+                conversions: {
+                    day: string;
+                    count: number;
+                }[];
+                salesPaise: {
+                    day: string;
+                    count: number;
+                }[];
+            };
+            executives: {
+                id: string;
+                name: string | null;
+                /** @enum {string} */
+                role: "SALES_MANAGER" | "TELECALLER" | "VIEWER";
+                assigned: number;
+                open: number;
+                converted: number;
+                overdue: number;
+            }[];
+        };
+        CrmLeadList: {
+            id: string;
+            customerId: string;
+            name: string | null;
+            companyName: string | null;
+            phone: string | null;
+            email: string;
+            customerType: string;
+            businessType: string | null;
+            city: string | null;
+            registeredAt: string;
+            membership: string | null;
+            score: number;
+            /** @enum {string} */
+            temperature: "UNSCORED" | "COLD" | "WARM" | "HOT" | "SUPER_HOT";
+            /** @enum {string} */
+            status: "NEW" | "CONTACTED" | "INTERESTED" | "FOLLOW_UP" | "PAYMENT_PENDING" | "CONVERTED" | "LOST" | "DO_NOT_CONTACT";
+            tags: {
+                tag: string;
+                label: string;
+                reason: string;
+            }[];
+            reason: string | null;
+            latestActivity: {
+                type: string;
+                label: string;
+            } | null;
+            lastActivityAt: string | null;
+            assignedTo: {
+                id: string;
+                name: string | null;
+            } | null;
+            lastCallAt: string | null;
+            nextFollowUpAt: string | null;
+            doNotContact: boolean;
+            priority: number | null;
+        }[];
+        CrmMe: {
+            /** @enum {string} */
+            role: "ADMIN" | "SALES_MANAGER" | "TELECALLER" | "VIEWER";
+            /** @enum {string} */
+            scope: "ALL" | "OWN";
+        };
         DecideQuotationInput: {
             /** @enum {string} */
             status: "ACCEPTED" | "REJECTED";
@@ -14195,6 +14357,142 @@ export interface operations {
             };
             /** @description COMPANY_NOT_FOUND */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    getCrmMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CrmMe"];
+                        meta: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description FORBIDDEN (not an admin or CRM team member) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    getCrmDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CrmDashboard"];
+                        meta: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description FORBIDDEN (not an admin or CRM team member) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    listCrmLeads: {
+        parameters: {
+            query?: {
+                view?: "all" | "new_registrations" | "super_hot" | "hot" | "warm" | "cold" | "unscored" | "call_first" | "mine" | "unassigned" | "converted" | "membership_interested" | "checkout_abandoned" | "payment_failed" | "overdue_followups";
+                q?: string;
+                temperature?: "UNSCORED" | "COLD" | "WARM" | "HOT" | "SUPER_HOT";
+                status?: "NEW" | "CONTACTED" | "INTERESTED" | "FOLLOW_UP" | "PAYMENT_PENDING" | "CONVERTED" | "LOST" | "DO_NOT_CONTACT";
+                customerType?: "BUYER" | "SELLER";
+                assignedToId?: string;
+                tag?: string;
+                sort?: "newest" | "score" | "activity" | "priority";
+                cursor?: string;
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CrmLeadList"];
+                        meta: components["schemas"]["PageMeta"];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description FORBIDDEN (not an admin or CRM team member) */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

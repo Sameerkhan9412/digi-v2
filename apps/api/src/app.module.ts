@@ -5,6 +5,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { REQUEST_ID_HEADER } from '@digimart/shared';
 import { LoggerModule } from 'nestjs-pino';
 import { AdminModule } from './admin/admin.module';
+import { CrmModule } from './crm/crm.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { AuthModule } from './auth/auth.module';
 import { FlipbooksModule } from './flipbooks/flipbooks.module';
@@ -97,6 +98,7 @@ const PROBE_PATHS = new Set(['/health', '/ready']);
     FlipbooksModule,
     BillingModule,
     AdminModule,
+    CrmModule,
   ],
   providers: [
     // Guard order matters: authenticate, then rate-limit (per user when known), then roles.

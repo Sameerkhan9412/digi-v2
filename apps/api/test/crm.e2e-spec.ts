@@ -302,6 +302,8 @@ describe('Smart TeleCRM API (e2e)', () => {
       .expect(200);
     const d = res.body.data as CrmDashboard;
     expect(d.scope).toBe('ALL');
+    // Admins are not on the calling team: no personal day.
+    expect(d.me).toBeNull();
     expect(d.totals.leads).toBe(await ctx.prisma.crmLead.count());
     expect(d.totals.newToday).toBe(8);
     expect(d.totals.converted).toBe(1);
@@ -340,5 +342,49 @@ describe('Smart TeleCRM API (e2e)', () => {
     expect(d.sales).toEqual({ count: 0, amountPaise: 0 });
     expect(d.executives).toHaveLength(1);
     expect(d.executives[0]?.id).toBe(ids.caller);
+    // "My day": calls against the daily target, and leads nobody has spoken to yet.
+    expect(d.me).toEqual({
+      callsToday: 0,
+      callsThisWeek: 0,
+      dailyCallTarget: 40,
+      toContact: 1, // the fresh registration
+      assignedToday: 0,
+    });
+    await ctx.prisma.crmCallLog.createMany({
+      data: [
+        {
+          leadId: (
+            await ctx.prisma.crmLead.findFirstOrThrow({ where: { name: 'Super Hot Buyer' } })
+          ).id,
+          callerId: ids.caller,
+          outcome: 'CONNECTED',
+          calledAt: new Date(),
+        },
+        {
+          leadId: (
+            await ctx.prisma.crmLead.findFirstOrThrow({ where: { name: 'Super Hot Buyer' } })
+          ).id,
+          callerId: ids.caller,
+          outcome: 'NO_ANSWER',
+          calledAt: new Date(Date.now() - 3 * 24 * 3600 * 1000),
+        },
+        {
+          leadId: (
+            await ctx.prisma.crmLead.findFirstOrThrow({ where: { name: 'Super Hot Buyer' } })
+          ).id,
+          callerId: ids.otherCaller,
+          outcome: 'CONNECTED',
+          calledAt: new Date(),
+        },
+      ],
+    });
+    const after = await http()
+      .get('/api/v1/admin/crm/dashboard')
+      .set(bearer(tokens.caller))
+      .expect(200);
+    // Only their own calls count: one today, two in the last 7 days.
+    expect((after.body.data as CrmDashboard).me).toEqual(
+      expect.objectContaining({ callsToday: 1, callsThisWeek: 2 }),
+    );
   });
 });

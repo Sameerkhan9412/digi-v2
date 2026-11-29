@@ -21684,6 +21684,45 @@
             ],
             "additionalProperties": false
           },
+          "me": {
+            "nullable": true,
+            "type": "object",
+            "properties": {
+              "callsToday": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "callsThisWeek": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "dailyCallTarget": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "toContact": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "assignedToday": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "callsToday",
+              "callsThisWeek",
+              "dailyCallTarget",
+              "toContact",
+              "assignedToday"
+            ],
+            "additionalProperties": false
+          },
           "executives": {
             "type": "array",
             "items": {
@@ -21746,6 +21785,7 @@
           "intent",
           "sales",
           "charts",
+          "me",
           "executives"
         ],
         "additionalProperties": false

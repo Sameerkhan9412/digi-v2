@@ -32,9 +32,12 @@ export function accountLinks(
       ? [{ label: 'adminPanel', href: '/admin', icon: <ShieldCheck /> }]
       : []),
     // Telecallers, managers and viewers get the CRM one tap away (admins have it in the admin menu).
-    ...(user.crmRole
-      ? [{ label: 'smartTelecrm', href: '/admin/telecrm', icon: <PhoneCall /> }]
-      : []),
+    // Telecallers get their own calling panel; managers and viewers the CRM in the admin area.
+    ...(user.crmRole === 'TELECALLER'
+      ? [{ label: 'telecallingPanel', href: '/telecaller', icon: <PhoneCall /> }]
+      : user.crmRole
+        ? [{ label: 'smartTelecrm', href: '/admin/telecrm', icon: <PhoneCall /> }]
+        : []),
   ];
 }
 

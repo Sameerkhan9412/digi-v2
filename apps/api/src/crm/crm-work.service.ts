@@ -1177,7 +1177,11 @@ export class CrmWorkService {
       type: NotificationType.ACCOUNT,
       title: 'You have been added to the Digimart 360 sales team',
       body: `You can now work leads and calls in Smart TeleCRM as ${ROLE_LABEL[input.role]}. Sign in with this email address: we will send you a one-time code.`,
-      link: '/login?callbackUrl=/admin/telecrm',
+      // Telecallers land in their own calling panel; managers and viewers in the CRM.
+      link:
+        input.role === CrmStaffRole.TELECALLER
+          ? '/login?callbackUrl=/telecaller'
+          : '/login?callbackUrl=/admin/telecrm',
       ctaLabel: 'Sign in',
     });
     return { ok: true as const, accountCreated: result.accountCreated };

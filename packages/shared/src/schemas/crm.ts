@@ -123,6 +123,17 @@ export const crmDashboardSchema = z.object({
     conversions: z.array(seriesPoint),
     salesPaise: z.array(seriesPoint),
   }),
+  /** The caller's own working day. Null for admins, who are not on the calling team. */
+  me: z
+    .object({
+      callsToday: z.int(),
+      callsThisWeek: z.int(),
+      dailyCallTarget: z.int(),
+      /** Assigned leads nobody has spoken to yet. */
+      toContact: z.int(),
+      assignedToday: z.int(),
+    })
+    .nullable(),
   executives: z.array(
     z.object({
       id: z.string(),

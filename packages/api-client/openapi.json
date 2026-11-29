@@ -18256,6 +18256,15 @@
               "hasPassword": {
                 "type": "boolean"
               },
+              "crmRole": {
+                "nullable": true,
+                "type": "string",
+                "enum": [
+                  "SALES_MANAGER",
+                  "TELECALLER",
+                  "VIEWER"
+                ]
+              },
               "createdAt": {
                 "type": "string",
                 "format": "date-time",
@@ -18273,6 +18282,7 @@
               "company",
               "profileComplete",
               "hasPassword",
+              "crmRole",
               "createdAt"
             ],
             "additionalProperties": false
@@ -24569,6 +24579,15 @@
           "hasPassword": {
             "type": "boolean"
           },
+          "crmRole": {
+            "nullable": true,
+            "type": "string",
+            "enum": [
+              "SALES_MANAGER",
+              "TELECALLER",
+              "VIEWER"
+            ]
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -24586,6 +24605,7 @@
           "company",
           "profileComplete",
           "hasPassword",
+          "crmRole",
           "createdAt"
         ],
         "additionalProperties": false

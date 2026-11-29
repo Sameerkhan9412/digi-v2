@@ -598,9 +598,20 @@ describe('Smart TeleCRM workflow (e2e)', () => {
       where: { action: { startsWith: 'team.' } },
     });
     expect(log.map((l) => l.action).sort()).toEqual(['team.add', 'team.update']);
+    // The account menu shows the CRM link to active team members only.
+    const meRole = async (token: string) =>
+      (await http().get('/api/v1/auth/me').set(bearer(token)).expect(200)).body.data.crmRole as
+        string | null;
+    expect(await meRole(tokens.viewer)).toBe('VIEWER');
+    expect(await meRole(tokens.caller)).toBe('TELECALLER');
+    expect(await meRole(tokens.manager)).toBe('SALES_MANAGER');
+    expect(await meRole(tokens.buyer)).toBeNull();
+    expect(await meRole(tokens.admin)).toBeNull();
+
     // A deactivated member loses access at once.
     await patch(`/team/${ids.viewer}`, tokens.admin, { isActive: false }).expect(200);
     await get('/me', tokens.viewer, 403);
+    expect(await meRole(tokens.viewer)).toBeNull();
   });
 
   it('adds an employee who has no account yet and tells them how to sign in', async () => {

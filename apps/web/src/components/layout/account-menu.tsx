@@ -7,6 +7,7 @@ import {
   KeyRound,
   LayoutDashboard,
   LogOut,
+  PhoneCall,
   ShieldCheck,
   Store,
   UserRound,
@@ -29,6 +30,10 @@ export function accountLinks(
     { label: 'security', href: '/account/security', icon: <KeyRound /> },
     ...(user.role === 'ADMIN'
       ? [{ label: 'adminPanel', href: '/admin', icon: <ShieldCheck /> }]
+      : []),
+    // Telecallers, managers and viewers get the CRM one tap away (admins have it in the admin menu).
+    ...(user.crmRole
+      ? [{ label: 'smartTelecrm', href: '/admin/telecrm', icon: <PhoneCall /> }]
       : []),
   ];
 }

@@ -103,6 +103,8 @@ export const meSchema = z.object({
   profileComplete: z.boolean(),
   /** True when a password is set, so the account can sign in with it as well as with a code. */
   hasPassword: z.boolean(),
+  /** Smart TeleCRM team role when the person is an active team member, else null. */
+  crmRole: z.enum(['SALES_MANAGER', 'TELECALLER', 'VIEWER']).nullable(),
   createdAt: z.iso.datetime(),
 });
 export type Me = z.output<typeof meSchema>;

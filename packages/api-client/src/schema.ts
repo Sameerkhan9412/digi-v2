@@ -3809,6 +3809,8 @@ export interface components {
                 } | null;
                 profileComplete: boolean;
                 hasPassword: boolean;
+                /** @enum {string|null} */
+                crmRole: "SALES_MANAGER" | "TELECALLER" | "VIEWER" | null;
                 /** Format: date-time */
                 createdAt: string;
             };
@@ -5166,6 +5168,8 @@ export interface components {
             } | null;
             profileComplete: boolean;
             hasPassword: boolean;
+            /** @enum {string|null} */
+            crmRole: "SALES_MANAGER" | "TELECALLER" | "VIEWER" | null;
             /** Format: date-time */
             createdAt: string;
         };

@@ -1,5 +1,6 @@
 'use client';
 
+import type { Schemas } from '@digimart/api-client';
 import { Button, Card, Input, Select, Textarea, useToast } from '@digimart/ui';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
@@ -413,33 +414,69 @@ const ROLES = [
 ] as const;
 
 export function AddMemberForm() {
-  const { mutation, error, fields } = useAction(
-    (form: FormData) =>
+  const router = useRouter();
+  const toast = useToast();
+  const [error, setError] = useState<string | null>(null);
+  const [fields, setFields] = useState<Record<string, string>>({});
+  const [formKey, setFormKey] = useState(0);
+  const mutation = useMutation({
+    mutationFn: (form: FormData) =>
       unwrap(
         clientApi.POST('/api/v1/admin/crm/team', {
           body: {
             email: field(form, 'email').trim(),
+            name: field(form, 'name').trim() || undefined,
+            phone: field(form, 'phone').trim() || undefined,
             role: field(form, 'role') as (typeof ROLES)[number][0],
             dailyCallTarget: form.get('target') ? Number(form.get('target')) : undefined,
           },
         }),
       ),
-    'Added to the team',
-  );
+    onSuccess: (result) => {
+      setError(null);
+      setFields({});
+      setFormKey((key) => key + 1);
+      toast.show({
+        title: result.accountCreated ? 'Employee added and account created' : 'Employee added',
+        description: 'They have been emailed how to sign in.',
+        variant: 'success',
+      });
+      router.refresh();
+    },
+    onError: (cause) => {
+      if (cause instanceof ApiError) setFields(cause.fieldErrors());
+      setError(errorMessage(cause));
+    },
+  });
   return (
-    <FormCard title="Add a team member">
+    <FormCard title="Add an employee">
       <p className="text-sm text-teal">
-        They need a Digimart 360 account first: ask them to sign in once, then add their email here.
+        Enter their work email. If they have no Digimart 360 account yet, fill in their name and we
+        create one. They get an email with a link to sign in using a one-time code.
       </p>
       <form
-        key={String(mutation.isSuccess)}
-        className="grid gap-3 sm:grid-cols-[2fr_2fr_1fr_auto] sm:items-end"
+        key={formKey}
+        className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
         onSubmit={(event) => {
           event.preventDefault();
           mutation.mutate(new FormData(event.currentTarget));
         }}
       >
         <Input label="Email" name="email" type="email" required error={fields.email} />
+        <Input
+          label="Full name (for new accounts)"
+          name="name"
+          autoComplete="off"
+          maxLength={80}
+          error={fields.name}
+        />
+        <Input
+          label="Mobile (optional)"
+          name="phone"
+          type="tel"
+          placeholder="+91 98765 43210"
+          error={fields.phone}
+        />
         <Select
           label="Role"
           name="role"
@@ -447,16 +484,18 @@ export function AddMemberForm() {
           options={ROLES.map(([value, label]) => ({ value, label }))}
         />
         <Input
-          label="Daily calls"
+          label="Daily call target"
           name="target"
           type="number"
           min={0}
           max={1000}
           placeholder="40"
         />
-        <Button type="submit" variant="primary" loading={mutation.isPending}>
-          Add
-        </Button>
+        <div className="flex items-end">
+          <Button type="submit" variant="primary" loading={mutation.isPending}>
+            Add employee
+          </Button>
+        </div>
       </form>
       <ErrorLine message={error} />
     </FormCard>
@@ -523,5 +562,132 @@ export function MemberControls({
         {isActive ? 'Remove access' : 'Restore access'}
       </Button>
     </span>
+  );
+}
+
+/* ───────────── bulk assignment ───────────── */
+
+/** Id of the form the table's row checkboxes belong to (they sit outside this form). */
+export const BULK_FORM_ID = 'crm-bulk-assign';
+
+/**
+ * Give leads to one employee: the rows ticked in the table, or every lead in the current view.
+ * The checkboxes are plain inputs tied to this form with `form="crm-bulk-assign"`, so the table
+ * itself stays a server component.
+ */
+export function BulkAssignBar({
+  team,
+  filter,
+  total,
+  shown,
+}: {
+  team: { userId: string; label: string }[];
+  /** The current view and filters, for "assign everything in this view". */
+  filter: {
+    view: string;
+    q?: string;
+    temperature?: string;
+    status?: string;
+    customerType?: string;
+    assignedToId?: string;
+  };
+  total: number;
+  shown: number;
+}) {
+  const router = useRouter();
+  const toast = useToast();
+  const [error, setError] = useState<string | null>(null);
+  const mutation = useMutation({
+    mutationFn: (input: { assigneeId: string | null; leadIds?: string[]; all?: boolean }) =>
+      unwrap(
+        clientApi.POST('/api/v1/admin/crm/assignments/bulk', {
+          body: input.all
+            ? {
+                assigneeId: input.assigneeId,
+                filter: filter as Schemas['BulkAssignCrmInput']['filter'],
+              }
+            : { assigneeId: input.assigneeId, leadIds: input.leadIds },
+        }),
+      ),
+    onSuccess: (result) => {
+      setError(null);
+      toast.show({
+        title: `${result.assigned} lead${result.assigned === 1 ? '' : 's'} assigned`,
+        description:
+          [
+            result.skipped > 0
+              ? `${result.skipped} skipped (closed, do not contact, or already theirs).`
+              : '',
+            result.remaining > 0 ? `${result.remaining} more match: run it again.` : '',
+          ]
+            .filter(Boolean)
+            .join(' ') || undefined,
+        variant: 'success',
+      });
+      router.refresh();
+    },
+    onError: (cause) => setError(errorMessage(cause)),
+  });
+
+  return (
+    <form
+      id={BULK_FORM_ID}
+      aria-label="Assign leads to an employee"
+      className="flex flex-col gap-2 rounded-card bg-surface p-4 shadow-neu-raised-sm"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        const assignee = field(data, 'assigneeId');
+        const leadIds = data.getAll('leadId').filter((v): v is string => typeof v === 'string');
+        const submitter = event.nativeEvent.submitter as HTMLButtonElement | null;
+        const all = submitter?.value === 'all';
+        if (!all && leadIds.length === 0) {
+          setError('Tick the leads you want to give, or use "Assign every lead in this view".');
+          return;
+        }
+        mutation.mutate({ assigneeId: assignee || null, leadIds, all });
+      }}
+    >
+      <div className="flex flex-wrap items-end gap-2">
+        <Select
+          label="Give leads to"
+          name="assigneeId"
+          required
+          placeholder="Choose an employee"
+          options={team.map((member) => ({ value: member.userId, label: member.label }))}
+        />
+        <Button type="submit" name="mode" value="selected" loading={mutation.isPending}>
+          Assign ticked leads
+        </Button>
+        <Button type="submit" name="mode" value="all" variant="ghost" disabled={mutation.isPending}>
+          Assign every lead in this view ({Math.min(total, 500)}
+          {total > shown ? ' at most' : ''})
+        </Button>
+      </div>
+      <p className="text-xs text-muted">
+        Their calls, notes and follow-ups move with each lead. Closed and do-not-contact leads are
+        left alone.
+      </p>
+      <ErrorLine message={error} />
+    </form>
+  );
+}
+
+/** Header checkbox that ticks or clears every lead on the page. */
+export function SelectAllRows() {
+  return (
+    <input
+      type="checkbox"
+      aria-label="Select every lead on this page"
+      className="size-4 accent-brand"
+      onChange={(event) => {
+        const boxes = document.querySelectorAll<HTMLInputElement>(
+          `input[name="leadId"][form="${BULK_FORM_ID}"]:not(:disabled)`,
+        );
+        boxes.forEach((box) => {
+          box.checked = event.target.checked;
+        });
+      }}
+    />
   );
 }

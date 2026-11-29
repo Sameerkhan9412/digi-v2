@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import { CRM_CALL_OUTCOMES, OUTCOMES_NEEDING_FOLLOW_UP } from '../crm-work';
 import { paginationQuery, queryText } from './common';
+import { indianMobileSchema } from './user';
 import {
   CRM_LEAD_STATUSES,
+  CRM_LEAD_VIEWS,
   CRM_STAFF_ROLES,
   CRM_TEMPERATURES,
   crmLeadRowSchema,
@@ -111,6 +113,45 @@ export const autoAssignSchema = z.object({
 });
 export type AutoAssignInput = z.output<typeof autoAssignSchema>;
 export const autoAssignResultSchema = z.object({ assigned: z.int(), skipped: z.int() });
+
+/**
+ * Hand a batch of leads (their calling data) to one employee: either the leads picked in the
+ * table, or every lead matching the current view and filters.
+ */
+export const bulkAssignSchema = z
+  .object({
+    /** A team member's user id, or null to take the leads back. */
+    assigneeId: z.string().min(1).max(40).nullable(),
+    /** Exactly these leads (up to 200)... */
+    leadIds: z.array(z.string().min(1).max(40)).min(1).max(200).optional(),
+    /** ...or every lead matching this view and these filters (up to 500). */
+    filter: z
+      .object({
+        view: z.enum(CRM_LEAD_VIEWS).default('all'),
+        q: queryText(120),
+        temperature: z.enum(CRM_TEMPERATURES).optional(),
+        status: z.enum(CRM_LEAD_STATUSES).optional(),
+        customerType: z.enum(['BUYER', 'SELLER']).optional(),
+        tag: queryText(40),
+        assignedToId: queryText(40),
+      })
+      .optional(),
+    reason: optionalText(500),
+  })
+  .refine((body) => Boolean(body.leadIds) !== Boolean(body.filter), {
+    error: 'Send either leadIds or filter',
+    path: ['leadIds'],
+  });
+export type BulkAssignInput = z.output<typeof bulkAssignSchema>;
+export const bulkAssignResultSchema = z.object({
+  /** Leads that matched or were picked. */
+  matched: z.int(),
+  assigned: z.int(),
+  /** Closed (converted, lost, do not contact) or already with that employee. */
+  skipped: z.int(),
+  /** Matches beyond the 500-lead limit that were not touched: run it again. */
+  remaining: z.int(),
+});
 
 export const scheduleFollowUpSchema = z.object({
   dueAt: z.iso.datetime(),
@@ -281,10 +322,18 @@ export type CrmTeamMember = z.output<typeof crmTeamMemberSchema>;
 
 export const addTeamMemberSchema = z.object({
   email: z.email().max(254),
+  /** Needed when the person has no Digimart 360 account yet: the account is created for them. */
+  name: z.string().trim().min(2).max(80).optional(),
+  phone: indianMobileSchema.optional(),
   role: z.enum(CRM_STAFF_ROLES),
   dailyCallTarget: z.int().min(0).max(1000).optional(),
 });
 export type AddTeamMemberInput = z.output<typeof addTeamMemberSchema>;
+export const addTeamMemberResultSchema = z.object({
+  ok: z.literal(true),
+  /** True when a new account was created; the person signs in with an email code. */
+  accountCreated: z.boolean(),
+});
 
 export const updateTeamMemberSchema = z.object({
   role: z.enum(CRM_STAFF_ROLES).optional(),

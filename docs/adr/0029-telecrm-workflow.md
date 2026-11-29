@@ -42,6 +42,11 @@ only admins could open the CRM pages.
 ## Consequences
 
 - Adds five tables and one enum; the migration only creates objects, with a `rollback.sql`.
-- Staff are added by the email of an existing account; they must have signed in once.
+- Employees are added by email. If the person has no account, the admin gives their name and the
+  account is created in the same transaction as the team record (so the CRM never treats them as a
+  customer). They are emailed to sign in with a one-time code; no password is set.
+- Leads can be handed to one employee in bulk, from the lead table: the ticked rows, or every lead in
+  the current view (up to 500). Calls, notes and open follow-ups move with each lead; closed and
+  do-not-contact leads are skipped; each change is recorded in the assignment history and audit log.
 - Reports, Excel import and export, performance targets beyond the daily call figure, and call
   provider integration are still to come.

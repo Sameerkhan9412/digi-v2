@@ -13718,6 +13718,87 @@
         ]
       }
     },
+    "/api/v1/admin/crm/assignments/bulk": {
+      "post": {
+        "description": "Send `leadIds` (the leads picked in the table, up to 200) or a `filter` (every lead in a view, up to 500). Closed and do-not-contact leads and leads the employee already has are skipped. Admins and sales managers only.",
+        "operationId": "bulkAssignCrmLeads",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkAssignCrmInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CrmBulkAssignResult"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "BAD_REQUEST (not a telecaller or manager)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not an admin or CRM team member)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessToken": []
+          }
+        ],
+        "summary": "Give a batch of leads, with their calling history, to one employee",
+        "tags": [
+          "crm"
+        ]
+      }
+    },
     "/api/v1/admin/crm/leads/{id}/follow-ups": {
       "post": {
         "operationId": "scheduleCrmFollowUp",
@@ -14209,6 +14290,7 @@
         ]
       },
       "post": {
+        "description": "Uses the person's Digimart 360 account, or creates one when `name` is given. They get an email telling them to sign in with a one-time code.",
         "operationId": "addCrmTeamMember",
         "parameters": [],
         "requestBody": {
@@ -14234,13 +14316,23 @@
                   ],
                   "properties": {
                     "data": {
-                      "$ref": "#/components/schemas/CrmOk"
+                      "$ref": "#/components/schemas/CrmAddTeamMemberResult"
                     },
                     "meta": {
                       "type": "object",
                       "additionalProperties": true
                     }
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "BAD_REQUEST (name needed to create a new account)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
                 }
               }
             }
@@ -14265,16 +14357,6 @@
               }
             }
           },
-          "404": {
-            "description": "NOT_FOUND (no account with that email)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "409": {
             "description": "CONFLICT (already on the team, or an admin)",
             "content": {
@@ -14291,7 +14373,7 @@
             "accessToken": []
           }
         ],
-        "summary": "Add an existing account to the CRM team (admins only)",
+        "summary": "Add an employee to the CRM team (admins only)",
         "tags": [
           "crm"
         ]
@@ -14569,6 +14651,14 @@
             "maxLength": 254,
             "format": "email",
             "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 80
+          },
+          "phone": {
+            "type": "string"
           },
           "role": {
             "type": "string",
@@ -18531,6 +18621,102 @@
           "reason"
         ]
       },
+      "BulkAssignCrmInput": {
+        "type": "object",
+        "properties": {
+          "assigneeId": {
+            "nullable": true,
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "leadIds": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            }
+          },
+          "filter": {
+            "type": "object",
+            "properties": {
+              "view": {
+                "default": "all",
+                "type": "string",
+                "enum": [
+                  "all",
+                  "new_registrations",
+                  "super_hot",
+                  "hot",
+                  "warm",
+                  "cold",
+                  "unscored",
+                  "call_first",
+                  "mine",
+                  "unassigned",
+                  "converted",
+                  "membership_interested",
+                  "checkout_abandoned",
+                  "payment_failed",
+                  "overdue_followups"
+                ]
+              },
+              "q": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "temperature": {
+                "type": "string",
+                "enum": [
+                  "UNSCORED",
+                  "COLD",
+                  "WARM",
+                  "HOT",
+                  "SUPER_HOT"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "NEW",
+                  "CONTACTED",
+                  "INTERESTED",
+                  "FOLLOW_UP",
+                  "PAYMENT_PENDING",
+                  "CONVERTED",
+                  "LOST",
+                  "DO_NOT_CONTACT"
+                ]
+              },
+              "customerType": {
+                "type": "string",
+                "enum": [
+                  "BUYER",
+                  "SELLER"
+                ]
+              },
+              "tag": {
+                "type": "string",
+                "maxLength": 40
+              },
+              "assignedToId": {
+                "type": "string",
+                "maxLength": 40
+              }
+            }
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "assigneeId"
+        ]
+      },
       "BulkExportRowList": {
         "type": "array",
         "items": {
@@ -20952,6 +21138,25 @@
           "additionalProperties": false
         }
       },
+      "CrmAddTeamMemberResult": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "accountCreated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "accountCreated"
+        ],
+        "additionalProperties": false
+      },
       "CrmAutoAssignResult": {
         "type": "object",
         "properties": {
@@ -20969,6 +21174,38 @@
         "required": [
           "assigned",
           "skipped"
+        ],
+        "additionalProperties": false
+      },
+      "CrmBulkAssignResult": {
+        "type": "object",
+        "properties": {
+          "matched": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "assigned": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "skipped": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "remaining": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "matched",
+          "assigned",
+          "skipped",
+          "remaining"
         ],
         "additionalProperties": false
       },

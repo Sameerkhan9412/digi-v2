@@ -560,7 +560,7 @@ describe('Smart TeleCRM workflow (e2e)', () => {
       403,
     );
     await post('/team', tokens.admin, { email: 'nobody@wf.example', role: 'TELECALLER' }).expect(
-      404,
+      400,
     );
     await post('/team', tokens.admin, { email: 'admin@wf.example', role: 'TELECALLER' }).expect(
       409,
@@ -601,5 +601,157 @@ describe('Smart TeleCRM workflow (e2e)', () => {
     // A deactivated member loses access at once.
     await patch(`/team/${ids.viewer}`, tokens.admin, { isActive: false }).expect(200);
     await get('/me', tokens.viewer, 403);
+  });
+
+  it('adds an employee who has no account yet and tells them how to sign in', async () => {
+    ctx.jobs.clear();
+    // A new person needs a name so their account can be created.
+    await post('/team', tokens.admin, { email: 'nobody@wf.example', role: 'TELECALLER' }).expect(
+      400,
+    );
+    const res = await post('/team', tokens.admin, {
+      email: 'Fresh.Hire@wf.example',
+      name: 'Fresh Hire',
+      phone: '+919876543210',
+      role: 'TELECALLER',
+      dailyCallTarget: 25,
+    }).expect(201);
+    expect(res.body.data).toEqual({ ok: true, accountCreated: true });
+
+    const user = await ctx.prisma.user.findUniqueOrThrow({
+      where: { email: 'fresh.hire@wf.example' },
+      include: { crmStaff: true },
+    });
+    expect(user).toEqual(expect.objectContaining({ name: 'Fresh Hire', phone: '+919876543210' }));
+    expect(user.crmStaff).toEqual(
+      expect.objectContaining({ role: 'TELECALLER', dailyCallTarget: 25, isActive: true }),
+    );
+    // A colleague, never a customer lead.
+    expect(await ctx.prisma.crmLead.count({ where: { userId: user.id } })).toBe(0);
+    const invite = ctx.jobs
+      .notifications('ACCOUNT')
+      .find((n) => n.email === 'fresh.hire@wf.example');
+    expect(invite?.userId ?? null).toBeNull();
+    expect(invite?.body).toContain('telecalling executive');
+
+    // They sign in with an email code and land in the CRM with their own scope.
+    const token = await signIn('fresh.hire@wf.example');
+    const me = await get<{ role: string; scope: string }>('/me', token);
+    expect(me.data).toEqual({ role: 'TELECALLER', scope: 'OWN' });
+    // Adding the same person again is refused.
+    await post('/team', tokens.admin, {
+      email: 'fresh.hire@wf.example',
+      name: 'x y',
+      role: 'VIEWER',
+    }).expect(409);
+  });
+
+  it('hands a batch of leads, with their calling history, to one employee', async () => {
+    const [a, b, c] = [
+      await makeLead('Bulk A'),
+      await makeLead('Bulk B'),
+      await makeLead('Bulk C'),
+    ];
+    const closed = await makeLead('Bulk Closed');
+    await ctx.prisma.crmLead.update({ where: { id: closed.id }, data: { status: 'LOST' } });
+    const dnc = await makeLead('Bulk DNC');
+    await ctx.prisma.crmLead.update({ where: { id: dnc.id }, data: { doNotContact: true } });
+
+    // Lead A was worked by someone else: its calls and open follow-up must move with it.
+    await ctx.prisma.crmLead.update({ where: { id: a.id }, data: { assignedToId: ids.other } });
+    await ctx.prisma.crmCallLog.create({
+      data: {
+        leadId: a.id,
+        callerId: ids.other,
+        outcome: 'INTERESTED',
+        calledAt: new Date(),
+        notes: 'Wants a quote',
+      },
+    });
+    await ctx.prisma.crmFollowUp.create({
+      data: {
+        leadId: a.id,
+        kind: 'FOLLOW_UP',
+        dueAt: new Date(Date.now() + 24 * hour),
+        assigneeId: ids.other,
+      },
+    });
+    ctx.jobs.clear();
+    await ctx.prisma.notification.deleteMany({ where: { userId: ids.caller } });
+
+    const pick = [a.id, b.id, closed.id, dnc.id];
+    await post('/assignments/bulk', tokens.caller, {
+      assigneeId: ids.caller,
+      leadIds: pick,
+    }).expect(403);
+    await post('/assignments/bulk', tokens.manager, {
+      assigneeId: ids.buyerUser,
+      leadIds: pick,
+    }).expect(400);
+    // Exactly one of leadIds or filter.
+    await post('/assignments/bulk', tokens.manager, { assigneeId: ids.caller }).expect(400);
+    await post('/assignments/bulk', tokens.manager, {
+      assigneeId: ids.caller,
+      leadIds: pick,
+      filter: { view: 'all' },
+    }).expect(400);
+
+    const res = await post('/assignments/bulk', tokens.manager, {
+      assigneeId: ids.caller,
+      leadIds: pick,
+      reason: 'Her territory',
+    }).expect(200);
+    expect(res.body.data).toEqual({ matched: 4, assigned: 2, skipped: 2, remaining: 0 });
+
+    const moved = await row(tokens.caller, a.id);
+    expect(moved.lead.assignedTo?.id).toBe(ids.caller);
+    expect(moved.calls[0]).toEqual(
+      expect.objectContaining({ outcome: 'INTERESTED', notes: 'Wants a quote' }),
+    );
+    expect(moved.followUps.find((f) => f.status === 'OPEN')?.assignee?.id).toBe(ids.caller);
+    expect(moved.assignments[0]).toEqual(
+      expect.objectContaining({
+        to: 'Asha Caller',
+        from: 'Ravi Caller',
+        by: 'Meera Manager',
+        reason: 'Her territory',
+      }),
+    );
+    await get(`/leads/${a.id}`, tokens.other, 404); // the previous owner no longer sees it
+    // Closed and do-not-contact leads stay where they were.
+    expect((await row(tokens.admin, closed.id)).lead.assignedTo).toBeNull();
+    expect((await row(tokens.admin, dnc.id)).lead.assignedTo).toBeNull();
+
+    const alert = await ctx.prisma.notification.findFirst({
+      where: { userId: ids.caller, title: 'New leads assigned' },
+    });
+    expect(alert?.body).toContain('2 leads');
+    expect(await ctx.prisma.crmAuditLog.count({ where: { action: 'lead.bulk-assign' } })).toBe(1);
+
+    // Everything still unassigned in a view can go to one employee in one step.
+    const again = await post('/assignments/bulk', tokens.admin, {
+      assigneeId: ids.caller,
+      leadIds: [a.id, b.id],
+    }).expect(200);
+    expect(again.body.data).toEqual({ matched: 2, assigned: 0, skipped: 2, remaining: 0 });
+    const byFilter = await post('/assignments/bulk', tokens.admin, {
+      assigneeId: ids.other,
+      filter: { view: 'unassigned' },
+    }).expect(200);
+    expect(byFilter.body.data.assigned).toBeGreaterThanOrEqual(1);
+    const stillOpen = await ctx.prisma.crmLead.count({
+      where: {
+        assignedToId: null,
+        doNotContact: false,
+        status: { notIn: ['CONVERTED', 'LOST', 'DO_NOT_CONTACT'] },
+      },
+    });
+    expect(stillOpen).toBe(0);
+    expect((await row(tokens.other, c.id)).lead.assignedTo?.id).toBe(ids.other);
+    // Taking leads back.
+    await post('/assignments/bulk', tokens.admin, { assigneeId: null, leadIds: [c.id] }).expect(
+      200,
+    );
+    expect((await row(tokens.admin, c.id)).lead.assignedTo).toBeNull();
   });
 });

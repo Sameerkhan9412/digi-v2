@@ -3,6 +3,8 @@ import {
   type AddNoteInput,
   type AddTeamMemberInput,
   type AssignLeadInput,
+  type BulkAssignInput,
+  type CrmLeadQuery,
   type AutoAssignInput,
   type ChangeStatusInput,
   type CompleteFollowUpInput,
@@ -38,6 +40,7 @@ import {
 } from '@prisma/client';
 import { AppException } from '../common/errors/app.exception';
 import { type PageRequest } from '../common/pagination';
+import { NotificationService } from '../notifications/notification.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { type CrmAccess } from './crm.guard';
 import { CrmService } from './crm.service';
@@ -49,6 +52,12 @@ const CLOSED: CrmLeadStatus[] = [
 ];
 const DAY_MS = 24 * 3600 * 1000;
 const IST_OFFSET_MS = 5.5 * 3600 * 1000;
+
+const ROLE_LABEL: Record<CrmStaffRole, string> = {
+  TELECALLER: 'a telecalling executive',
+  SALES_MANAGER: 'a sales manager',
+  VIEWER: 'a read-only viewer',
+};
 
 const notFound = () =>
   new AppException(ERROR_CODES.NOT_FOUND, 'Lead not found.', HttpStatus.NOT_FOUND);
@@ -73,6 +82,7 @@ export class CrmWorkService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly crm: CrmService,
+    private readonly notifications: NotificationService,
   ) {}
 
   /* ───────────── guards ───────────── */
@@ -847,6 +857,87 @@ export class CrmWorkService {
     return { assigned, skipped: leads.length - assigned };
   }
 
+  /**
+   * Hands a batch of leads, with their whole calling history, to one employee: the leads picked
+   * in the table, or every lead matching the current view and filters (up to 500). Closed and
+   * do-not-contact leads, and leads the employee already has, are skipped.
+   */
+  async bulkAssign(access: CrmAccess, input: BulkAssignInput, now = new Date()) {
+    this.requireAssigner(access);
+    if (input.assigneeId) await this.assertAssignee(this.prisma, input.assigneeId);
+
+    let ids: string[];
+    let remaining = 0;
+    if (input.leadIds) {
+      ids = [...new Set(input.leadIds)];
+    } else {
+      const filter = input.filter as NonNullable<BulkAssignInput['filter']>;
+      const query = { ...filter, limit: 50 } as CrmLeadQuery;
+      const found = await this.crm.leads(access, query, { offset: 0, limit: 500, page: 1 }, now);
+      ids = found.items.map((lead) => lead.id);
+      remaining = Math.max(0, found.total - ids.length);
+    }
+    const leads = await this.prisma.crmLead.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, status: true, doNotContact: true, assignedToId: true },
+    });
+    const eligible = leads.filter(
+      (lead) =>
+        !CLOSED.includes(lead.status) &&
+        !lead.doNotContact &&
+        lead.assignedToId !== input.assigneeId,
+    );
+    const eligibleIds = eligible.map((lead) => lead.id);
+
+    if (eligible.length > 0) {
+      await this.prisma.$transaction(
+        async (tx) => {
+          await tx.crmLead.updateMany({
+            where: { id: { in: eligibleIds } },
+            data: { assignedToId: input.assigneeId, assignedAt: input.assigneeId ? now : null },
+          });
+          await tx.crmFollowUp.updateMany({
+            where: { leadId: { in: eligibleIds }, status: CrmFollowUpStatus.OPEN },
+            data: { assigneeId: input.assigneeId },
+          });
+          await tx.crmAssignment.createMany({
+            data: eligible.map((lead) => ({
+              leadId: lead.id,
+              fromUserId: lead.assignedToId,
+              toUserId: input.assigneeId,
+              actorId: access.userId,
+              reason: input.reason ?? 'Assigned in bulk',
+            })),
+          });
+          await this.audit(
+            tx,
+            access.userId,
+            'lead.bulk-assign',
+            'lead',
+            'bulk',
+            `Assigned ${eligible.length} leads`,
+            { assigneeId: input.assigneeId, count: eligible.length },
+          );
+        },
+        { timeout: 30000 },
+      );
+      if (input.assigneeId) {
+        await this.notifyUsers(
+          [input.assigneeId],
+          'New leads assigned',
+          `${eligible.length} lead${eligible.length === 1 ? ' was' : 's were'} assigned to you.`,
+          '/admin/telecrm/leads?view=mine',
+        );
+      }
+    }
+    return {
+      matched: leads.length,
+      assigned: eligible.length,
+      skipped: leads.length - eligible.length,
+      remaining,
+    };
+  }
+
   /* ───────────── follow-ups ───────────── */
 
   async scheduleFollowUp(
@@ -1025,32 +1116,37 @@ export class CrmWorkService {
       where: { email: input.email.toLowerCase() },
       select: { id: true, role: true, isBlocked: true, crmStaff: { select: { id: true } } },
     });
-    if (!user) {
-      throw new AppException(
-        ERROR_CODES.NOT_FOUND,
-        'No account with that email. Ask them to sign in to Digimart 360 once, then add them.',
-        HttpStatus.NOT_FOUND,
-      );
+    if (!user && !input.name) {
+      throw badRequest('Enter their name so we can create their Digimart 360 account.');
     }
-    if (user.role === Role.ADMIN) {
+    if (user?.role === Role.ADMIN) {
       throw new AppException(
         ERROR_CODES.CONFLICT,
         'Admins already have full CRM access.',
         HttpStatus.CONFLICT,
       );
     }
-    if (user.isBlocked) throw badRequest('That account is blocked.');
-    if (user.crmStaff) {
+    if (user?.isBlocked) throw badRequest('That account is blocked.');
+    if (user?.crmStaff) {
       throw new AppException(
         ERROR_CODES.CONFLICT,
         'That person is already on the team.',
         HttpStatus.CONFLICT,
       );
     }
-    await this.prisma.$transaction(async (tx) => {
+    const email = input.email.toLowerCase();
+    const result = await this.prisma.$transaction(async (tx) => {
+      // The account is created in the same transaction as the team record, so the CRM never sees
+      // the new employee as a customer.
+      const account =
+        user ??
+        (await tx.user.create({
+          data: { email, name: input.name ?? null, phone: input.phone ?? null },
+          select: { id: true },
+        }));
       await tx.crmStaff.create({
         data: {
-          userId: user.id,
+          userId: account.id,
           role: input.role,
           ...(input.dailyCallTarget !== undefined
             ? { dailyCallTarget: input.dailyCallTarget }
@@ -1059,7 +1155,7 @@ export class CrmWorkService {
       });
       // Staff are colleagues, not customers: their own lead is closed out of the queues.
       await tx.crmLead.updateMany({
-        where: { userId: user.id, status: { notIn: CLOSED } },
+        where: { userId: account.id, status: { notIn: CLOSED } },
         data: { status: CrmLeadStatus.LOST, assignedToId: null },
       });
       await this.audit(
@@ -1067,14 +1163,24 @@ export class CrmWorkService {
         access.userId,
         'team.add',
         'user',
-        user.id,
+        account.id,
         `Added to the CRM team as ${input.role}`,
-        {
-          role: input.role,
-        },
+        { role: input.role, accountCreated: user === null },
       );
+      return { userId: account.id, accountCreated: user === null };
     });
-    return { ok: true as const };
+
+    // Tell them how to sign in. A failed email never undoes the change.
+    await this.notifications.notify({
+      userId: result.accountCreated ? null : result.userId,
+      email,
+      type: NotificationType.ACCOUNT,
+      title: 'You have been added to the Digimart 360 sales team',
+      body: `You can now work leads and calls in Smart TeleCRM as ${ROLE_LABEL[input.role]}. Sign in with this email address: we will send you a one-time code.`,
+      link: '/login?callbackUrl=/admin/telecrm',
+      ctaLabel: 'Sign in',
+    });
+    return { ok: true as const, accountCreated: result.accountCreated };
   }
 
   async updateMember(access: CrmAccess, userId: string, input: UpdateTeamMemberInput) {

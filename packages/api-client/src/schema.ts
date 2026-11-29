@@ -2796,6 +2796,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/crm/assignments/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give a batch of leads, with their calling history, to one employee
+         * @description Send `leadIds` (the leads picked in the table, up to 200) or a `filter` (every lead in a view, up to 500). Closed and do-not-contact leads and leads the employee already has are skipped. Admins and sales managers only.
+         */
+        post: operations["bulkAssignCrmLeads"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/crm/leads/{id}/follow-ups": {
         parameters: {
             query?: never;
@@ -2874,7 +2894,10 @@ export interface paths {
         /** CRM team with workload and today’s calls (not for telecallers) */
         get: operations["listCrmTeam"];
         put?: never;
-        /** Add an existing account to the CRM team (admins only) */
+        /**
+         * Add an employee to the CRM team (admins only)
+         * @description Uses the person's Digimart 360 account, or creates one when `name` is given. They get an email telling them to sign in with a one-time code.
+         */
         post: operations["addCrmTeamMember"];
         delete?: never;
         options?: never;
@@ -2981,6 +3004,8 @@ export interface components {
         AddCrmTeamMemberInput: {
             /** Format: email */
             email: string;
+            name?: string;
+            phone?: string;
             /** @enum {string} */
             role: "SALES_MANAGER" | "TELECALLER" | "VIEWER";
             dailyCallTarget?: number;
@@ -3865,6 +3890,27 @@ export interface components {
             /** @default false */
             suspendCompany: boolean;
         };
+        BulkAssignCrmInput: {
+            assigneeId: string | null;
+            leadIds?: string[];
+            filter?: {
+                /**
+                 * @default all
+                 * @enum {string}
+                 */
+                view: "all" | "new_registrations" | "super_hot" | "hot" | "warm" | "cold" | "unscored" | "call_first" | "mine" | "unassigned" | "converted" | "membership_interested" | "checkout_abandoned" | "payment_failed" | "overdue_followups";
+                q?: string;
+                /** @enum {string} */
+                temperature?: "UNSCORED" | "COLD" | "WARM" | "HOT" | "SUPER_HOT";
+                /** @enum {string} */
+                status?: "NEW" | "CONTACTED" | "INTERESTED" | "FOLLOW_UP" | "PAYMENT_PENDING" | "CONVERTED" | "LOST" | "DO_NOT_CONTACT";
+                /** @enum {string} */
+                customerType?: "BUYER" | "SELLER";
+                tag?: string;
+                assignedToId?: string;
+            };
+            reason?: string;
+        };
         BulkExportRowList: {
             [key: string]: string;
         }[];
@@ -4403,9 +4449,20 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         }[];
+        CrmAddTeamMemberResult: {
+            /** @enum {boolean} */
+            ok: true;
+            accountCreated: boolean;
+        };
         CrmAutoAssignResult: {
             assigned: number;
             skipped: number;
+        };
+        CrmBulkAssignResult: {
+            matched: number;
+            assigned: number;
+            skipped: number;
+            remaining: number;
         };
         CrmCall: {
             id: string;
@@ -15406,6 +15463,61 @@ export interface operations {
             };
         };
     };
+    bulkAssignCrmLeads: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkAssignCrmInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CrmBulkAssignResult"];
+                        meta: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description BAD_REQUEST (not a telecaller or manager) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description FORBIDDEN (not an admin or CRM team member) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
     scheduleCrmFollowUp: {
         parameters: {
             query?: never;
@@ -15675,11 +15787,20 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: components["schemas"]["CrmOk"];
+                        data: components["schemas"]["CrmAddTeamMemberResult"];
                         meta: {
                             [key: string]: unknown;
                         };
                     };
+                };
+            };
+            /** @description BAD_REQUEST (name needed to create a new account) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
             /** @description UNAUTHENTICATED */
@@ -15693,15 +15814,6 @@ export interface operations {
             };
             /** @description FORBIDDEN (not an admin or CRM team member) */
             403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponseDto"];
-                };
-            };
-            /** @description NOT_FOUND (no account with that email) */
-            404: {
                 headers: {
                     [name: string]: unknown;
                 };

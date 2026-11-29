@@ -12,3 +12,4 @@ export * from './sites';
 export * from './flipbook';
 export * from './realtime';
 export * from './currency';
+export * from './crm';

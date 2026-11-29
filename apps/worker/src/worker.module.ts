@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { LoggerModule } from 'nestjs-pino';
+import { CrmProcessor } from './crm/crm.processor';
 import { BillingProcessor } from './billing/billing.processor';
 import { SearchProcessor } from './search/search.processor';
 import { DomainsProcessor } from './sites/domains.processor';
@@ -53,6 +54,7 @@ import { RedisModule } from './redis/redis-connection';
     BillingProcessor,
     DomainsProcessor,
     SearchProcessor,
+    CrmProcessor,
   ],
 })
 export class WorkerModule {}

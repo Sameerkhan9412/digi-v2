@@ -43,6 +43,16 @@ export const workerEnvSchema = z.object({
   /** Daily billing run: renewals, expiries, reminders, credit expiry (Asia/Kolkata). */
   BILLING_CRON: z.string().min(9).default('0 7 * * *'),
 
+  /** Smart TeleCRM (ADR-0028). Off by default; the first deploy switches it on. */
+  CRM_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+  /** How often (seconds) new customer facts are collected and scored. */
+  CRM_TICK_SECONDS: z.coerce.number().int().min(10).default(30),
+  /** Daily CRM run (cron, Asia/Kolkata). */
+  CRM_DAILY_CRON: z.string().min(9).default('30 6 * * *'),
+
   /** Custom-domain checks (ADR-0019): how often to look at domains waiting for DNS (cron). */
   DOMAINS_CRON: z.string().min(9).default('*/5 * * * *'),
   /** Search index (ADR-0020). Without MEILI_HOST the worker does not index anything. */

@@ -234,6 +234,6 @@ export async function resetDatabase(prisma: PrismaService): Promise<void> {
     );
   }
   await prisma.$executeRawUnsafe(
-    'TRUNCATE "RefreshToken", "OAuthAccount", "EmailOtp", "Notification", "NotificationPreference", "Message", "Quotation", "LeadUnlock", "Enquiry", "Requirement", "CreditTransaction", "Invoice", "InvoiceSequence", "Refund", "PaymentEvent", "Subscription", "Payment", "Plan", "CreditPack", "Company", "User", "Category" RESTART IDENTITY CASCADE',
+    'TRUNCATE "RefreshToken", "OAuthAccount", "EmailOtp", "Notification", "NotificationPreference", "Message", "Quotation", "LeadUnlock", "Enquiry", "Requirement", "CreditTransaction", "Invoice", "InvoiceSequence", "Refund", "PaymentEvent", "Subscription", "Payment", "Plan", "CreditPack", "Company", "User", "Category", "CrmEvent", "CrmSetting", "CrmScoringRule" RESTART IDENTITY CASCADE',
   );
 }

@@ -34,6 +34,7 @@ export const QUEUE_NAMES = {
   BILLING: 'billing',
   SITES: 'sites',
   SEARCH: 'search',
+  CRM: 'crm',
 } as const;
 export type QueueName = (typeof QUEUE_NAMES)[keyof typeof QUEUE_NAMES];
 
@@ -57,6 +58,12 @@ export const JOB_NAMES = {
   SEARCH_RECONCILE: 'search.reconcile',
   /** Forget the sync position and rebuild every index from the database. */
   SEARCH_REINDEX: 'search.reindex',
+  /** Smart TeleCRM (ADR-0028): collect new customer facts, then score the pending events. */
+  CRM_TICK: 'crm.tick',
+  /** Daily: inactivity deductions, expiry signals. */
+  CRM_DAILY: 'crm.daily',
+  /** Admin-triggered: create leads for existing customers, without scores or alerts. */
+  CRM_HISTORICAL_SYNC: 'crm.historical-sync',
 } as const;
 
 /** Payload of JOB_NAMES.LEADS_MATCH. */

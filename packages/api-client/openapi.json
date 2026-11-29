@@ -12865,6 +12865,330 @@
           "admin"
         ]
       }
+    },
+    "/api/v1/admin/crm/me": {
+      "get": {
+        "operationId": "getCrmMe",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CrmMe"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not an admin or CRM team member)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessToken": []
+          }
+        ],
+        "summary": "The caller’s CRM role and data scope (ADMIN, SALES_MANAGER, TELECALLER or VIEWER)",
+        "tags": [
+          "crm"
+        ]
+      }
+    },
+    "/api/v1/admin/crm/dashboard": {
+      "get": {
+        "description": "Telecallers see only their own leads; admins, sales managers and viewers see everything. Sales come from Razorpay-verified payments only.",
+        "operationId": "getCrmDashboard",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CrmDashboard"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not an admin or CRM team member)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessToken": []
+          }
+        ],
+        "summary": "Live CRM statistics, charts and executive performance",
+        "tags": [
+          "crm"
+        ]
+      }
+    },
+    "/api/v1/admin/crm/leads": {
+      "get": {
+        "description": "`view=call_first` returns the Call First queue in priority order with the reason for each lead.",
+        "operationId": "listCrmLeads",
+        "parameters": [
+          {
+            "name": "view",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "all",
+              "type": "string",
+              "enum": [
+                "all",
+                "new_registrations",
+                "super_hot",
+                "hot",
+                "warm",
+                "cold",
+                "unscored",
+                "call_first",
+                "mine",
+                "unassigned",
+                "converted",
+                "membership_interested",
+                "checkout_abandoned",
+                "payment_failed",
+                "overdue_followups"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          {
+            "name": "temperature",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "UNSCORED",
+                "COLD",
+                "WARM",
+                "HOT",
+                "SUPER_HOT"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "NEW",
+                "CONTACTED",
+                "INTERESTED",
+                "FOLLOW_UP",
+                "PAYMENT_PENDING",
+                "CONVERTED",
+                "LOST",
+                "DO_NOT_CONTACT"
+              ]
+            }
+          },
+          {
+            "name": "customerType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "BUYER",
+                "SELLER"
+              ]
+            }
+          },
+          {
+            "name": "assignedToId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 40
+            }
+          },
+          {
+            "name": "tag",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 40
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "newest",
+                "score",
+                "activity",
+                "priority"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CrmLeadList"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not an admin or CRM team member)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessToken": []
+          }
+        ],
+        "summary": "CRM lead table with views, filters, search and sorting",
+        "tags": [
+          "crm"
+        ]
+      }
     }
   },
   "info": {
@@ -19315,6 +19639,546 @@
           ],
           "additionalProperties": false
         }
+      },
+      "CrmDashboard": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string",
+            "enum": [
+              "ALL",
+              "OWN"
+            ]
+          },
+          "totals": {
+            "type": "object",
+            "properties": {
+              "customers": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "leads": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "newToday": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "unassigned": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "converted": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "conversionRate": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "customers",
+              "leads",
+              "newToday",
+              "unassigned",
+              "converted",
+              "conversionRate"
+            ],
+            "additionalProperties": false
+          },
+          "temperatures": {
+            "type": "object",
+            "properties": {
+              "superHot": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "hot": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "warm": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "cold": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "unscored": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "superHot",
+              "hot",
+              "warm",
+              "cold",
+              "unscored"
+            ],
+            "additionalProperties": false
+          },
+          "followUps": {
+            "type": "object",
+            "properties": {
+              "pending": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "callbacksToday": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "overdue": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "pending",
+              "callbacksToday",
+              "overdue"
+            ],
+            "additionalProperties": false
+          },
+          "intent": {
+            "type": "object",
+            "properties": {
+              "membershipInterested": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "checkoutAbandoned": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "paymentFailed": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "callFirst": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "membershipInterested",
+              "checkoutAbandoned",
+              "paymentFailed",
+              "callFirst"
+            ],
+            "additionalProperties": false
+          },
+          "sales": {
+            "type": "object",
+            "properties": {
+              "count": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "amountPaise": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "count",
+              "amountPaise"
+            ],
+            "additionalProperties": false
+          },
+          "charts": {
+            "type": "object",
+            "properties": {
+              "registrations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "day": {
+                      "type": "string"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "day",
+                    "count"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "activity": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "day": {
+                      "type": "string"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "day",
+                    "count"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "conversions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "day": {
+                      "type": "string"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "day",
+                    "count"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "salesPaise": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "day": {
+                      "type": "string"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "day",
+                    "count"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "registrations",
+              "activity",
+              "conversions",
+              "salesPaise"
+            ],
+            "additionalProperties": false
+          },
+          "executives": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "SALES_MANAGER",
+                    "TELECALLER",
+                    "VIEWER"
+                  ]
+                },
+                "assigned": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "open": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "converted": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "overdue": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "role",
+                "assigned",
+                "open",
+                "converted",
+                "overdue"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "scope",
+          "totals",
+          "temperatures",
+          "followUps",
+          "intent",
+          "sales",
+          "charts",
+          "executives"
+        ],
+        "additionalProperties": false
+      },
+      "CrmLeadList": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "customerId": {
+              "type": "string"
+            },
+            "name": {
+              "nullable": true,
+              "type": "string"
+            },
+            "companyName": {
+              "nullable": true,
+              "type": "string"
+            },
+            "phone": {
+              "nullable": true,
+              "type": "string"
+            },
+            "email": {
+              "type": "string"
+            },
+            "customerType": {
+              "type": "string"
+            },
+            "businessType": {
+              "nullable": true,
+              "type": "string"
+            },
+            "city": {
+              "nullable": true,
+              "type": "string"
+            },
+            "registeredAt": {
+              "type": "string"
+            },
+            "membership": {
+              "nullable": true,
+              "type": "string"
+            },
+            "score": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "temperature": {
+              "type": "string",
+              "enum": [
+                "UNSCORED",
+                "COLD",
+                "WARM",
+                "HOT",
+                "SUPER_HOT"
+              ]
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "NEW",
+                "CONTACTED",
+                "INTERESTED",
+                "FOLLOW_UP",
+                "PAYMENT_PENDING",
+                "CONVERTED",
+                "LOST",
+                "DO_NOT_CONTACT"
+              ]
+            },
+            "tags": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "tag": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "tag",
+                  "label",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "reason": {
+              "nullable": true,
+              "type": "string"
+            },
+            "latestActivity": {
+              "nullable": true,
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "label"
+              ],
+              "additionalProperties": false
+            },
+            "lastActivityAt": {
+              "nullable": true,
+              "type": "string"
+            },
+            "assignedTo": {
+              "nullable": true,
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "lastCallAt": {
+              "nullable": true,
+              "type": "string"
+            },
+            "nextFollowUpAt": {
+              "nullable": true,
+              "type": "string"
+            },
+            "doNotContact": {
+              "type": "boolean"
+            },
+            "priority": {
+              "nullable": true,
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "id",
+            "customerId",
+            "name",
+            "companyName",
+            "phone",
+            "email",
+            "customerType",
+            "businessType",
+            "city",
+            "registeredAt",
+            "membership",
+            "score",
+            "temperature",
+            "status",
+            "tags",
+            "reason",
+            "latestActivity",
+            "lastActivityAt",
+            "assignedTo",
+            "lastCallAt",
+            "nextFollowUpAt",
+            "doNotContact",
+            "priority"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "CrmMe": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "ADMIN",
+              "SALES_MANAGER",
+              "TELECALLER",
+              "VIEWER"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "ALL",
+              "OWN"
+            ]
+          }
+        },
+        "required": [
+          "role",
+          "scope"
+        ],
+        "additionalProperties": false
       },
       "DecideQuotationInput": {
         "type": "object",

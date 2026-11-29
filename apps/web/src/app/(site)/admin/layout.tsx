@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   LayoutTemplate,
   Package,
+  PhoneCall,
   Star,
   Users,
 } from 'lucide-react';
@@ -34,6 +35,7 @@ const NAV: DashboardNavItem[] = [
   { href: '/admin/faqs', label: 'Help FAQs', icon: <HelpCircle /> },
   { href: '/admin/payments', label: 'Payments', icon: <CreditCard /> },
   { href: '/admin/plans', label: 'Plans & packs', icon: <Crown /> },
+  { href: '/admin/telecrm', label: 'Smart TeleCRM', icon: <PhoneCall /> },
   { href: '/admin/users', label: 'Users', icon: <Users /> },
   { href: '/admin/activity', label: 'Activity log', icon: <History /> },
 ];

@@ -13,3 +13,4 @@ export * from './flipbook';
 export * from './realtime';
 export * from './currency';
 export * from './crm';
+export * from './crm-queue';

@@ -20,10 +20,11 @@ export default function MessagesScreen() {
   if (!ready) return <Loading />;
   if (!user) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', padding: 24, gap: 12 }}>
-        <Empty title="Sign in to see messages" hint="Enquiries and quotations appear here." />
-        <Button label="Sign in" onPress={() => router.push('/login')} />
-      </View>
+      <Empty
+        title="Sign in to see messages"
+        hint="Enquiries and quotations appear here."
+        action={<Button label="Sign in" onPress={() => router.push('/login')} />}
+      />
     );
   }
   if (threads.isLoading) return <Loading />;

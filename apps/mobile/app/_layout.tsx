@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -15,6 +15,8 @@ configureNotifications();
 function PushNavigation() {
   const router = useRouter();
   useEffect(() => {
+    // Push notifications only exist in the native app, not in the browser preview.
+    if (Platform.OS === 'web') return;
     const open = (response: Notifications.NotificationResponse | null) => {
       const link = response?.notification.request.content.data?.link;
       if (response) router.push(linkToRoute(typeof link === 'string' ? link : null));

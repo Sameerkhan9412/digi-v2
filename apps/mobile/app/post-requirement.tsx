@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { api, ApiError, unwrap } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { colors } from '@/lib/config';
+import { requirementErrors } from '@/lib/validate';
 import { Body, Button, Card, Field, H1, H2, Screen } from '@/components/ui';
 
 export default function PostRequirementScreen() {
@@ -18,6 +19,9 @@ export default function PostRequirementScreen() {
   const [name, setName] = useState(user?.name ?? '');
   const [email, setEmail] = useState(user?.email ?? '');
   const [phone, setPhone] = useState(user?.phone ?? '');
+  const [tried, setTried] = useState(false);
+  const problems = requirementErrors({ title, name, email });
+  const shown = (key: keyof typeof problems) => (tried ? (problems[key] ?? null) : null);
 
   const post = useMutation({
     mutationFn: async () =>
@@ -68,6 +72,7 @@ export default function PostRequirementScreen() {
         value={title}
         onChangeText={setTitle}
         placeholder="e.g. Stainless steel door locks"
+        error={shown('title')}
       />
       <Field
         label="Details"
@@ -79,13 +84,14 @@ export default function PostRequirementScreen() {
       <Field label="Quantity" value={quantity} onChangeText={setQuantity} keyboardType="numeric" />
       <Field label="Unit" value={unit} onChangeText={setUnit} placeholder="pieces, kg, metres" />
       <Field label="Delivery city" value={city} onChangeText={setCity} />
-      <Field label="Your name" value={name} onChangeText={setName} />
+      <Field label="Your name" value={name} onChangeText={setName} error={shown('name')} />
       <Field
         label="Email"
         value={email}
         onChangeText={setEmail}
         keyboardType="email-address"
         autoCapitalize="none"
+        error={shown('email')}
       />
       <Field
         label="Mobile (optional)"
@@ -98,8 +104,10 @@ export default function PostRequirementScreen() {
         label="Post requirement"
         variant="accent"
         loading={post.isPending}
-        disabled={title.trim().length < 3 || !name.trim() || !email.includes('@')}
-        onPress={() => post.mutate()}
+        onPress={() => {
+          setTried(true);
+          if (Object.keys(problems).length === 0) post.mutate();
+        }}
       />
     </Screen>
   );

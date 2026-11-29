@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Dimensions, FlatList, Pressable, Text, View } from 'react-native';
+import { FlatList, Pressable, Share, Text, useWindowDimensions, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { api, unwrap } from '@/lib/api';
-import { colors } from '@/lib/config';
+import { colors, SITE_URL } from '@/lib/config';
 import { formatPrice } from '@/lib/format';
 import { EnquiryForm } from '@/components/enquiry-form';
 import {
@@ -19,17 +20,31 @@ import {
   Screen,
 } from '@/components/ui';
 
-const WIDTH = Dimensions.get('window').width;
-
 export default function ProductScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const router = useRouter();
   const [showForm, setShowForm] = useState(false);
+  const [shot, setShot] = useState(0);
+  const { width } = useWindowDimensions();
 
   const product = useQuery({
     queryKey: ['product', slug],
     queryFn: async () =>
       unwrap(await api.GET('/api/v1/products/{slug}', { params: { path: { slug: slug } } })),
+  });
+
+  // The seller's catalogue (flipbook) exists only on a paid exporter plan; a 404 hides the button.
+  const companySlug = product.data?.company.slug;
+  const flipbook = useQuery({
+    queryKey: ['flipbook-exists', companySlug],
+    enabled: !!companySlug,
+    retry: false,
+    queryFn: async () => {
+      const result = await api.GET('/api/v1/flipbooks/{slug}', {
+        params: { path: { slug: companySlug ?? '' } },
+      });
+      return !!result.data;
+    },
   });
 
   const productId = product.data?.id;
@@ -50,20 +65,71 @@ export default function ProductScreen() {
 
   return (
     <Screen style={{ padding: 0 }}>
-      <Stack.Screen options={{ title: p.name }} />
-      <FlatList
-        horizontal
-        pagingEnabled
-        showsHorizontalScrollIndicator={false}
-        data={gallery}
-        keyExtractor={(image, index) => `${image.url}-${index}`}
-        renderItem={({ item }) => (
-          <Photo image={item} size="full" style={{ width: WIDTH, height: WIDTH * 0.8 }} />
-        )}
-        ListEmptyComponent={
-          <Photo image={null} size="full" style={{ width: WIDTH, height: WIDTH * 0.6 }} />
-        }
+      <Stack.Screen
+        options={{
+          title: p.name,
+          headerRight: () => (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Share this product"
+              hitSlop={10}
+              onPress={() => {
+                const link = `${SITE_URL}/product/${p.slug}`;
+                void Share.share({ message: `${p.name} ${link}`, url: link });
+              }}
+              style={{ padding: 6 }}
+            >
+              <Ionicons name="share-outline" size={22} color={colors.navy} />
+            </Pressable>
+          ),
+        }}
       />
+      <View>
+        <FlatList
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          data={gallery}
+          keyExtractor={(image, index) => `${image.url}-${index}`}
+          onMomentumScrollEnd={(event) =>
+            setShot(Math.round(event.nativeEvent.contentOffset.x / width))
+          }
+          renderItem={({ item }) => (
+            <Photo image={item} size="full" style={{ width, height: width * 0.8 }} />
+          )}
+          ListEmptyComponent={
+            <Photo image={null} size="full" style={{ width, height: width * 0.6 }} />
+          }
+        />
+        {gallery.length > 1 ? (
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              bottom: 10,
+              alignSelf: 'center',
+              flexDirection: 'row',
+              gap: 6,
+              backgroundColor: 'rgba(0,0,0,0.35)',
+              paddingHorizontal: 10,
+              paddingVertical: 6,
+              borderRadius: 999,
+            }}
+          >
+            {gallery.map((image, index) => (
+              <View
+                key={`${image.url}-${index}`}
+                style={{
+                  width: 7,
+                  height: 7,
+                  borderRadius: 4,
+                  backgroundColor: index === shot ? colors.white : 'rgba(255,255,255,0.5)',
+                }}
+              />
+            ))}
+          </View>
+        ) : null}
+      </View>
       <View style={{ padding: 16, gap: 14 }}>
         <H1>{p.name}</H1>
         <Text style={{ fontSize: 22, fontWeight: '700', color: colors.accent }}>
@@ -91,6 +157,14 @@ export default function ProductScreen() {
             <Text style={{ color: colors.brand, fontWeight: '600' }}>View company profile</Text>
           </Card>
         </Pressable>
+
+        {flipbook.data ? (
+          <Button
+            label="View the seller's catalogue"
+            variant="neutral"
+            onPress={() => router.push(`/flipbook/${p.company.slug}`)}
+          />
+        ) : null}
 
         {p.specs.length > 0 ? (
           <>

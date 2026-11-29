@@ -68,7 +68,12 @@ export default function CompanyScreen() {
       <Stack.Screen options={{ title: c.name }} />
       <Photo image={c.banner} size="full" style={{ height: 120, borderRadius: 16 }} />
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-        <Photo image={c.logo} size="thumb" style={{ width: 64, height: 64, borderRadius: 14 }} />
+        <Photo
+          image={c.logo}
+          size="thumb"
+          fallbackLetter={c.name}
+          style={{ width: 64, height: 64, borderRadius: 14 }}
+        />
         <View style={{ flex: 1, gap: 4 }}>
           <H1>{c.name}</H1>
           <Text style={{ color: colors.muted }}>

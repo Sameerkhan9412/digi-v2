@@ -85,6 +85,7 @@ describe('Auth (e2e)', () => {
         role: 'BUYER',
         emailVerified: true,
         profileComplete: false,
+        crmRole: null,
       });
       expect(session.accessToken.split('.')).toHaveLength(3);
       expect(session.refreshToken.length).toBeGreaterThanOrEqual(40);

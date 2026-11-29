@@ -22,6 +22,7 @@ export const meSelect = {
   passwordHash: true,
   createdAt: true,
   company: { select: { id: true, name: true, slug: true, logo: true, isVerified: true } },
+  crmStaff: { select: { role: true, isActive: true } },
 } satisfies Prisma.UserSelect;
 
 export type MeRecord = Prisma.UserGetPayload<{ select: typeof meSelect }>;
@@ -38,6 +39,7 @@ export function toMe(user: MeRecord): Me {
     company: user.company,
     profileComplete: Boolean(user.name && user.phone),
     hasPassword: user.passwordHash !== null,
+    crmRole: user.crmStaff?.isActive ? user.crmStaff.role : null,
     createdAt: user.createdAt.toISOString(),
   };
 }

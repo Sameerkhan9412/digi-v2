@@ -4,6 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import { api, ApiError, unwrap } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { colors } from '@/lib/config';
+import { enquiryErrors } from '@/lib/validate';
 import { Body, Button, Card, Field, H2 } from './ui';
 
 /** Enquiry to a supplier, about one product or the company in general. */
@@ -20,6 +21,9 @@ export function EnquiryForm({
   const [phone, setPhone] = useState(user?.phone ?? '');
   const [quantity, setQuantity] = useState('');
   const [message, setMessage] = useState('');
+  const [tried, setTried] = useState(false);
+  const problems = enquiryErrors({ name, email, message });
+  const shown = (key: keyof typeof problems) => (tried ? (problems[key] ?? null) : null);
 
   const send = useMutation({
     mutationFn: async () =>
@@ -59,13 +63,20 @@ export function EnquiryForm({
   return (
     <Card style={{ gap: 10 }}>
       <H2>Get best price</H2>
-      <Field label="Your name" value={name} onChangeText={setName} autoComplete="name" />
+      <Field
+        label="Your name"
+        value={name}
+        onChangeText={setName}
+        autoComplete="name"
+        error={shown('name')}
+      />
       <Field
         label="Email"
         value={email}
         onChangeText={setEmail}
         keyboardType="email-address"
         autoCapitalize="none"
+        error={shown('email')}
       />
       <Field
         label="Mobile (optional)"
@@ -85,14 +96,17 @@ export function EnquiryForm({
         onChangeText={setMessage}
         multiline
         placeholder="Tell the supplier what you need"
+        error={shown('message')}
       />
       {error ? <Text style={{ color: colors.danger }}>{error}</Text> : null}
       <Button
         label="Send enquiry"
         variant="accent"
         loading={send.isPending}
-        disabled={!name.trim() || !email.includes('@') || message.trim().length < 10}
-        onPress={() => send.mutate()}
+        onPress={() => {
+          setTried(true);
+          if (Object.keys(problems).length === 0) send.mutate();
+        }}
       />
     </Card>
   );

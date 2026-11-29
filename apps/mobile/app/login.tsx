@@ -23,7 +23,8 @@ function messageFor(error: unknown): string {
         return error.message;
     }
   }
-  return 'Could not reach Digimart 360. Check your connection.';
+  const detail = error instanceof Error ? ` (${error.message.slice(0, 120)})` : '';
+  return `Something went wrong. Check your connection and try again.${detail}`;
 }
 
 export default function LoginScreen() {

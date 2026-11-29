@@ -1,25 +1,27 @@
-import { FlatList, Pressable, ScrollView, Text, View } from 'react-native';
+import { FlatList, Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { api, unwrap } from '@/lib/api';
-import { colors } from '@/lib/config';
+import { useAuth } from '@/lib/auth';
+import { colors, SITE_URL } from '@/lib/config';
 import { timeAgo } from '@/lib/format';
 import {
-  Body,
   Button,
   Card,
   CompanyCard,
   ErrorState,
-  H1,
-  H2,
   Loading,
   Photo,
   ProductCard,
+  QuickAction,
   Screen,
+  SearchBar,
+  SectionHeader,
 } from '@/components/ui';
 
 export default function HomeScreen() {
   const router = useRouter();
+  const { user } = useAuth();
   const home = useQuery({
     queryKey: ['home'],
     queryFn: async () => unwrap(await api.GET('/api/v1/home')),
@@ -32,38 +34,89 @@ export default function HomeScreen() {
     );
   }
   const data = home.data;
+  const isSeller = user?.role === 'SELLER';
+  const openSearch = (params?: Record<string, string>) =>
+    router.push({ pathname: '/search', params });
 
   return (
-    <Screen>
-      <View style={{ gap: 4 }}>
-        <H1>Digimart 360</H1>
-        <Body muted>Your Gateway to Global Trade</Body>
+    <Screen onRefresh={() => void home.refetch()} refreshing={home.isRefetching}>
+      <SearchBar onPress={() => openSearch()} />
+
+      <View
+        style={{
+          backgroundColor: colors.navy,
+          borderRadius: 20,
+          padding: 18,
+          gap: 12,
+        }}
+      >
+        <Text style={{ color: colors.white, fontSize: 20, fontWeight: '800', lineHeight: 26 }}>
+          Get quotes from verified suppliers
+        </Text>
+        <Text style={{ color: '#cfe6ec', fontSize: 14, lineHeight: 20 }}>
+          Tell us what you need, or list your products free and receive buyer enquiries.
+        </Text>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <View style={{ flex: 1 }}>
+            <Button
+              label="Get quotes"
+              variant="accent"
+              onPress={() => router.push('/post-requirement')}
+            />
+          </View>
+          {!isSeller ? (
+            <View style={{ flex: 1 }}>
+              <Button
+                label="Start selling"
+                variant="neutral"
+                onPress={() => void Linking.openURL(`${SITE_URL}/sell`)}
+              />
+            </View>
+          ) : null}
+        </View>
       </View>
 
-      <Card style={{ gap: 10 }}>
-        <H2>Tell us what you need</H2>
-        <Body muted>Post a requirement and get quotes from verified suppliers.</Body>
-        <Button
-          label="Post requirement"
-          variant="accent"
-          onPress={() => router.push('/post-requirement')}
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <QuickAction icon="cube-outline" label="Products" onPress={() => openSearch()} />
+        <QuickAction
+          icon="business-outline"
+          label="Companies"
+          onPress={() => openSearch({ kind: 'companies' })}
         />
-      </Card>
+        <QuickAction
+          icon="megaphone-outline"
+          label="Buy leads"
+          onPress={() => openSearch({ kind: 'buy-leads' })}
+        />
+        <QuickAction
+          icon="chatbubbles-outline"
+          label="Messages"
+          onPress={() => router.push('/messages')}
+        />
+      </View>
 
       {data.stats.length > 0 ? (
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            paddingVertical: 4,
+          }}
+        >
           {data.stats.slice(0, 3).map((stat) => (
             <View key={stat.key} style={{ alignItems: 'center', flex: 1 }}>
               <Text style={{ fontSize: 20, fontWeight: '700', color: colors.brand }}>
                 {stat.value}
               </Text>
-              <Text style={{ fontSize: 11, color: colors.muted }}>{stat.label}</Text>
+              <Text style={{ fontSize: 11, color: colors.muted, textAlign: 'center' }}>
+                {stat.label}
+              </Text>
             </View>
           ))}
         </View>
       ) : null}
 
-      <H2>Trending categories</H2>
+      <SectionHeader title="Trending categories" onSeeAll={() => openSearch()} />
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -74,9 +127,7 @@ export default function HomeScreen() {
             key={category.id}
             accessibilityRole="button"
             accessibilityLabel={category.name}
-            onPress={() =>
-              router.push({ pathname: '/search', params: { category: category.slug } })
-            }
+            onPress={() => openSearch({ category: category.slug })}
             style={{ width: 96, gap: 6 }}
           >
             <Photo
@@ -94,7 +145,7 @@ export default function HomeScreen() {
         ))}
       </ScrollView>
 
-      <H2>Featured products</H2>
+      <SectionHeader title="Featured products" onSeeAll={() => openSearch()} />
       <FlatList
         data={data.featuredProducts}
         keyExtractor={(item) => item.id}
@@ -105,14 +156,14 @@ export default function HomeScreen() {
         renderItem={({ item }) => <ProductCard product={item} />}
       />
 
-      <H2>Top exporters</H2>
+      <SectionHeader title="Top exporters" onSeeAll={() => openSearch({ kind: 'companies' })} />
       <View style={{ gap: 12 }}>
         {data.topExporters.slice(0, 6).map((company) => (
           <CompanyCard key={company.id} company={company} />
         ))}
       </View>
 
-      <H2>Latest buy leads</H2>
+      <SectionHeader title="Latest buy leads" onSeeAll={() => openSearch({ kind: 'buy-leads' })} />
       <View style={{ gap: 12 }}>
         {data.latestBuyLeads.slice(0, 5).map((lead) => (
           <Card key={lead.id} style={{ gap: 2 }}>

@@ -133,6 +133,22 @@ export function FlipbookViewer({
     [started, flipped, leaves.length, soundOn, unlock, config.pageSound],
   );
 
+  /** Jumps straight to a leaf (the page slider). */
+  const goTo = useCallback(
+    (target: number) => {
+      if (!started) return;
+      const clamped = Math.max(0, Math.min(target, leaves.length));
+      if (clamped === flipped) return;
+      unlock();
+      if (soundOn) audio.current?.playTurn(config.pageSound);
+      setTurning(clamped > flipped ? flipped : clamped);
+      setFlipped(clamped);
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(() => setTurning(null), TURN_MS);
+    },
+    [started, flipped, leaves.length, soundOn, unlock, config.pageSound],
+  );
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'ArrowRight' || event.key === 'PageDown') go(1);
@@ -197,13 +213,13 @@ export function FlipbookViewer({
       ? {
           width: embed
             ? 'min(100%, calc((100cqh - 90px) * 1.5))'
-            : 'min(100%, calc((100svh - 340px) * 1.5), 1100px)',
+            : 'min(100%, calc((100svh - 380px) * 1.5), 1100px)',
           aspectRatio: '3 / 2',
         }
       : {
           width: embed
             ? 'min(100%, calc((100cqh - 90px) * 0.75))'
-            : 'min(100%, calc((100svh - 340px) * 0.75), 560px)',
+            : 'min(100%, calc((100svh - 380px) * 0.75), 560px)',
           aspectRatio: '3 / 4',
         };
 
@@ -252,7 +268,7 @@ export function FlipbookViewer({
                 }}
               >
                 <div
-                  className="absolute inset-0 cursor-pointer overflow-hidden rounded-r-[6px] shadow-[0_10px_30px_rgba(0,0,0,0.22)]"
+                  className={`absolute inset-0 cursor-pointer overflow-hidden rounded-r-[6px] ${index === flipped ? 'shadow-[0_18px_16px_-16px_rgba(0,0,0,0.45)]' : ''}`}
                   style={{ backfaceVisibility: 'hidden' }}
                   onClick={faceClick('front')}
                 >
@@ -267,7 +283,7 @@ export function FlipbookViewer({
                 </div>
                 {leaf.back ? (
                   <div
-                    className="absolute inset-0 cursor-pointer overflow-hidden rounded-l-[6px]"
+                    className={`absolute inset-0 cursor-pointer overflow-hidden rounded-l-[6px] ${index === flipped - 1 ? 'shadow-[0_18px_16px_-16px_rgba(0,0,0,0.45)]' : ''}`}
                     style={{ backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }}
                     onClick={faceClick('back')}
                   >
@@ -311,38 +327,57 @@ export function FlipbookViewer({
         ) : null}
       </div>
 
-      <div className="flex items-center gap-2 rounded-full bg-surface px-3 py-2 shadow-neu-raised-sm">
-        <ControlButton label="Previous page" onClick={() => go(-1)} disabled={flipped === 0}>
-          <ChevronLeft className="size-5" />
-        </ControlButton>
-        <span
-          className="min-w-[9.5rem] text-center text-sm tabular-nums text-navy"
-          aria-live="polite"
-        >
-          {pageLabel(
-            flipped,
-            leaves.length,
-            total - (rendered.at(-1)?.type === 'blank' ? 1 : 0),
-            mode,
-          )}
-        </span>
-        <ControlButton label="Next page" onClick={() => go(1)} disabled={flipped >= leaves.length}>
-          <ChevronRight className="size-5" />
-        </ControlButton>
-        <span className="mx-1 h-5 w-px bg-edge" aria-hidden="true" />
-        <ControlButton
-          label={soundOn ? 'Turn sound off' : 'Turn sound on'}
-          onClick={toggleSound}
-          pressed={soundOn}
-        >
-          {soundOn ? <Volume2 className="size-5" /> : <VolumeX className="size-5" />}
-        </ControlButton>
-        <ControlButton
-          label={fullscreen ? 'Exit full screen' : 'Full screen'}
-          onClick={toggleFullscreen}
-        >
-          {fullscreen ? <Minimize2 className="size-5" /> : <Maximize2 className="size-5" />}
-        </ControlButton>
+      <div
+        className={`flex w-full max-w-md flex-col items-center gap-1 rounded-[28px] bg-surface/90 px-3 backdrop-blur py-2 shadow-neu-raised-sm ${embed ? '' : 'sticky bottom-[88px] z-30 md:bottom-4'}`}
+      >
+        <div className="flex items-center gap-2">
+          <ControlButton label="Previous page" onClick={() => go(-1)} disabled={flipped === 0}>
+            <ChevronLeft className="size-5" />
+          </ControlButton>
+          <span
+            className="min-w-[9.5rem] text-center text-sm tabular-nums text-navy"
+            aria-live="polite"
+          >
+            {pageLabel(
+              flipped,
+              leaves.length,
+              total - (rendered.at(-1)?.type === 'blank' ? 1 : 0),
+              mode,
+            )}
+          </span>
+          <ControlButton
+            label="Next page"
+            onClick={() => go(1)}
+            disabled={flipped >= leaves.length}
+          >
+            <ChevronRight className="size-5" />
+          </ControlButton>
+          <span className="mx-1 h-5 w-px bg-edge" aria-hidden="true" />
+          <ControlButton
+            label={soundOn ? 'Turn sound off' : 'Turn sound on'}
+            onClick={toggleSound}
+            pressed={soundOn}
+          >
+            {soundOn ? <Volume2 className="size-5" /> : <VolumeX className="size-5" />}
+          </ControlButton>
+          <ControlButton
+            label={fullscreen ? 'Exit full screen' : 'Full screen'}
+            onClick={toggleFullscreen}
+          >
+            {fullscreen ? <Minimize2 className="size-5" /> : <Maximize2 className="size-5" />}
+          </ControlButton>
+        </div>
+        <input
+          type="range"
+          min={0}
+          max={leaves.length}
+          step={1}
+          value={flipped}
+          disabled={!started}
+          onChange={(event) => goTo(Number(event.target.value))}
+          aria-label="Jump to a page"
+          className="h-5 w-full cursor-pointer accent-[var(--fb-accent,#009A5E)] disabled:opacity-40"
+        />
       </div>
       <style>{`@media (prefers-reduced-motion: reduce){.fb-leaf{transition:none!important}}`}</style>
     </div>

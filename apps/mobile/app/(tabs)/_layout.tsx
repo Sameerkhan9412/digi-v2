@@ -19,13 +19,19 @@ export default function TabsLayout() {
       screenOptions={{
         tabBarActiveTintColor: colors.brand,
         tabBarInactiveTintColor: colors.muted,
-        tabBarStyle: { backgroundColor: colors.surface },
+        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: '#d5dfe4' },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
+        headerTitleStyle: { fontWeight: '700' },
+        headerShadowVisible: false,
         headerStyle: { backgroundColor: colors.surface },
         headerTintColor: colors.navy,
         sceneStyle: { backgroundColor: colors.surface },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Home', tabBarIcon: icon('home-outline') }} />
+      <Tabs.Screen
+        name="index"
+        options={{ title: 'Digimart 360', tabBarLabel: 'Home', tabBarIcon: icon('home-outline') }}
+      />
       <Tabs.Screen
         name="search"
         options={{ title: 'Search', tabBarIcon: icon('search-outline') }}

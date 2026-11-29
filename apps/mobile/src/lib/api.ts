@@ -1,4 +1,5 @@
 import { createApiClient } from '@digimart/api-client';
+import { createAuthMiddleware } from './auth-middleware';
 import { API_URL } from './config';
 import { currentSession, saveSession } from './session';
 
@@ -43,24 +44,12 @@ function refresh(): Promise<boolean> {
   return refreshing;
 }
 
-const clones = new Map<string, Request>();
-
-api.use({
-  onRequest({ request, id }) {
-    const session = currentSession();
-    if (session) request.headers.set('authorization', `Bearer ${session.accessToken}`);
-    clones.set(id, request.clone());
-    return request;
-  },
-  async onResponse({ response, id }) {
-    const original = clones.get(id);
-    clones.delete(id);
-    if (response.status !== 401 || !original || !currentSession()) return response;
-    if (!(await refresh())) return response;
-    original.headers.set('authorization', `Bearer ${currentSession()!.accessToken}`);
-    return fetch(original);
-  },
-});
+api.use(
+  createAuthMiddleware({
+    accessToken: () => currentSession()?.accessToken ?? null,
+    refresh,
+  }),
+);
 
 export class ApiError extends Error {
   constructor(

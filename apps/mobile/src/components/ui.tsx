@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import {
   ActivityIndicator,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -22,10 +23,15 @@ export function Screen({
   children,
   scroll = true,
   style,
+  onRefresh,
+  refreshing = false,
 }: {
   children: ReactNode;
   scroll?: boolean;
   style?: StyleProp<ViewStyle>;
+  /** Adds pull-to-refresh. */
+  onRefresh?: () => void;
+  refreshing?: boolean;
 }) {
   if (!scroll) return <View style={[styles.screen, style]}>{children}</View>;
   return (
@@ -33,6 +39,11 @@ export function Screen({
       style={styles.screen}
       contentContainerStyle={[{ padding: 16, gap: 16 }, style]}
       keyboardShouldPersistTaps="handled"
+      refreshControl={
+        onRefresh ? (
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} />
+        ) : undefined
+      }
     >
       {children}
     </ScrollView>
@@ -125,13 +136,22 @@ export function Loading() {
   );
 }
 
-export function Empty({ title, hint }: { title: string; hint?: string }) {
+export function Empty({
+  title,
+  hint,
+  action,
+}: {
+  title: string;
+  hint?: string;
+  action?: ReactNode;
+}) {
   return (
     <View style={styles.center}>
       <Text style={styles.h2}>{title}</Text>
       {hint ? (
         <Text style={[styles.body, { color: colors.muted, textAlign: 'center' }]}>{hint}</Text>
       ) : null}
+      {action ? <View style={{ alignSelf: 'stretch', marginTop: 6 }}>{action}</View> : null}
     </View>
   );
 }
@@ -160,10 +180,13 @@ export function Photo({
   image,
   size,
   style,
+  fallbackLetter,
 }: {
   image: Img | null | undefined;
   size: 'thumb' | 'card' | 'full';
   style?: StyleProp<ViewStyle>;
+  /** Shown instead of the picture icon when there is no image (a company's first letter). */
+  fallbackLetter?: string;
 }) {
   const uri = image?.[size] ?? image?.url ?? null;
   return (
@@ -177,10 +200,78 @@ export function Photo({
         />
       ) : (
         <View style={styles.center}>
-          <Ionicons name="image-outline" size={28} color={colors.muted} />
+          {fallbackLetter ? (
+            <Text style={{ fontSize: 26, fontWeight: '700', color: colors.teal }}>
+              {fallbackLetter.trim().charAt(0).toUpperCase()}
+            </Text>
+          ) : (
+            <Ionicons name="image-outline" size={28} color={colors.muted} />
+          )}
         </View>
       )}
     </View>
+  );
+}
+
+export function SectionHeader({ title, onSeeAll }: { title: string; onSeeAll?: () => void }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
+      <Text style={styles.h2}>{title}</Text>
+      {onSeeAll ? (
+        <Pressable accessibilityRole="button" onPress={onSeeAll} hitSlop={10}>
+          <Text style={{ color: colors.brand, fontWeight: '700' }}>See all</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+/** A round icon button with a label, for the quick-action row on the home screen. */
+export function QuickAction({
+  icon,
+  label,
+  onPress,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        flex: 1,
+        alignItems: 'center',
+        gap: 6,
+        opacity: pressed ? 0.7 : 1,
+      })}
+    >
+      <View style={styles.quickIcon}>
+        <Ionicons name={icon} size={24} color={colors.brand} />
+      </View>
+      <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '600', color: colors.navy }}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** A search box that opens the Search tab when tapped. */
+export function SearchBar({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="search"
+      accessibilityLabel="Search products, companies and buy leads"
+      onPress={onPress}
+      style={styles.searchBar}
+    >
+      <Ionicons name="search-outline" size={20} color={colors.muted} />
+      <Text style={{ color: colors.muted, fontSize: 15 }}>
+        Search products, companies, buy leads
+      </Text>
+    </Pressable>
   );
 }
 
@@ -294,6 +385,32 @@ const styles = StyleSheet.create({
     backgroundColor: '#dfe7eb',
   },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 10 },
+  quickIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: '#d5dfe4',
+    shadowColor: colors.shadowDark,
+    shadowOffset: { width: 3, height: 3 },
+    shadowOpacity: 0.9,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  searchBar: {
+    minHeight: 50,
+    borderRadius: 999,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+    backgroundColor: '#dfe7eb',
+    borderWidth: 1,
+    borderColor: colors.shadowDark,
+  },
   badge: {
     alignSelf: 'flex-start',
     borderWidth: 1,

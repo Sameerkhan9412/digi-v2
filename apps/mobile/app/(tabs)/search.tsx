@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FlatList, Pressable, Text, TextInput, View } from 'react-native';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
@@ -15,12 +15,24 @@ const KINDS: { key: Kind; label: string }[] = [
   { key: 'buy-leads', label: 'Buy leads' },
 ];
 
+function toKind(value: string | undefined): Kind {
+  return KINDS.some((k) => k.key === value) ? (value as Kind) : 'products';
+}
+
 export default function SearchScreen() {
-  const params = useLocalSearchParams<{ category?: string; q?: string }>();
-  const [kind, setKind] = useState<Kind>('products');
+  const params = useLocalSearchParams<{ category?: string; q?: string; kind?: string }>();
+  const [kind, setKind] = useState<Kind>(toKind(params.kind));
   const [text, setText] = useState(params.q ?? '');
   const [submitted, setSubmitted] = useState(params.q ?? '');
   const category = params.category;
+  // The Search tab stays mounted, so a shortcut from the home screen arrives as a new parameter.
+  useEffect(() => {
+    setKind(toKind(params.kind));
+  }, [params.kind]);
+  useEffect(() => {
+    setText(params.q ?? '');
+    setSubmitted(params.q ?? '');
+  }, [params.q]);
 
   const query = useInfiniteQuery({
     queryKey: ['search', kind, submitted, category],

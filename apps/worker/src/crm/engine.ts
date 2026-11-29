@@ -53,6 +53,24 @@ const ALERTS: Record<string, string> = {
   MEMBERSHIP_EXPIRING: 'has a membership expiring soon',
 };
 
+/**
+ * Within a batch, each customer's registration event goes before their other events, so the lead
+ * is always created as a registration (timestamps can differ by a few milliseconds). Customers
+ * stay in the order they first appear.
+ */
+export function registrationsFirst<T extends { userId: string; type: string }>(events: T[]): T[] {
+  const byUser = new Map<string, T[]>();
+  for (const event of events) {
+    const list = byUser.get(event.userId) ?? [];
+    list.push(event);
+    byUser.set(event.userId, list);
+  }
+  return [...byUser.values()].flatMap((list) => [
+    ...list.filter((e) => e.type === 'REGISTERED'),
+    ...list.filter((e) => e.type !== 'REGISTERED'),
+  ]);
+}
+
 export interface BatchResult {
   processed: number;
   skipped: number;
@@ -84,11 +102,13 @@ export class CrmEngine {
 
   /** Processes up to `limit` pending events, oldest first. */
   async processPending(limit = 200): Promise<BatchResult> {
-    const events = await this.prisma.crmEvent.findMany({
-      where: { status: CrmEventStatus.PENDING },
-      orderBy: { occurredAt: 'asc' },
-      take: limit,
-    });
+    const events = registrationsFirst(
+      await this.prisma.crmEvent.findMany({
+        where: { status: CrmEventStatus.PENDING },
+        orderBy: { occurredAt: 'asc' },
+        take: limit,
+      }),
+    );
     const result: BatchResult = { processed: 0, skipped: 0, failed: 0 };
     for (const event of events) {
       try {
@@ -154,11 +174,14 @@ export class CrmEngine {
         }
 
         let lead = await tx.crmLead.findUnique({ where: { userId: user.id } });
-        const isRegistration = event.type === 'REGISTERED' && !event.historical;
+        // A brand-new customer is a registration whichever of their events reaches us first
+        // (their email-verified or sign-in event can arrive before the registration event).
+        const isRegistration = lead
+          ? event.type === 'REGISTERED' && !event.historical
+          : await this.isNewRegistration(tx, user, event, now);
         let created = false;
         if (!lead) {
-          const assignee =
-            isRegistration && !event.historical ? await this.nextAssignee(tx, mode) : null;
+          const assignee = isRegistration ? await this.nextAssignee(tx, mode) : null;
           lead = await tx.crmLead.create({
             data: {
               userId: user.id,
@@ -176,7 +199,7 @@ export class CrmEngine {
               assignedToId: assignee,
               assignedAt: assignee ? now : null,
               firstContactDueAt: isRegistration
-                ? new Date(event.occurredAt.getTime() + config.firstContactSlaHours * 3600 * 1000)
+                ? new Date(user.createdAt.getTime() + config.firstContactSlaHours * 3600 * 1000)
                 : null,
             },
           });
@@ -453,6 +476,27 @@ export class CrmEngine {
       });
     }
     return { deductions, refreshed: leads.length };
+  }
+
+  /**
+   * Whether a customer with no lead yet is a new registration (not an existing customer being
+   * synced). True when their registration event is a live one, or has not been collected yet and
+   * the account is only minutes old.
+   */
+  private async isNewRegistration(
+    tx: Prisma.TransactionClient,
+    user: { id: string; createdAt: Date },
+    event: { type: string; historical: boolean },
+    now: Date,
+  ): Promise<boolean> {
+    if (event.historical) return false;
+    if (event.type === 'REGISTERED') return true;
+    const registered = await tx.crmEvent.findUnique({
+      where: { eventKey: `user.registered:${user.id}` },
+      select: { historical: true },
+    });
+    if (registered) return !registered.historical;
+    return now.getTime() - user.createdAt.getTime() < 15 * 60 * 1000;
   }
 
   private async nextAssignee(

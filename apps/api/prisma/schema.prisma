@@ -226,6 +226,13 @@ model User {
   crmLead                 CrmLead?                 @relation("CrmLeadUser")
   crmAssignedLeads        CrmLead[]                @relation("CrmLeadAssignee")
   crmFollowUps            CrmFollowUp[]            @relation("CrmFollowUpAssignee")
+  crmCalls                CrmCallLog[]             @relation("CrmCallCaller")
+  crmNotes                CrmNote[]                @relation("CrmNoteAuthor")
+  crmStatusChanges        CrmStatusHistory[]       @relation("CrmStatusActor")
+  crmAssignmentsFrom      CrmAssignment[]          @relation("CrmAssignmentFrom")
+  crmAssignmentsTo        CrmAssignment[]          @relation("CrmAssignmentTo")
+  crmAssignmentsMade      CrmAssignment[]          @relation("CrmAssignmentActor")
+  crmAuditLogs            CrmAuditLog[]            @relation("CrmAuditActor")
 
   @@index([role])
   @@index([isBlocked])
@@ -1275,12 +1282,16 @@ model CrmLead {
   createdAt         DateTime       @default(now())
   updatedAt         DateTime       @updatedAt
 
-  user         User            @relation("CrmLeadUser", fields: [userId], references: [id], onDelete: Cascade)
-  assignedTo   User?           @relation("CrmLeadAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
-  activities   CrmActivity[]
-  scoreEntries CrmScoreEntry[]
-  tags         CrmLeadTag[]
-  followUps    CrmFollowUp[]
+  user          User               @relation("CrmLeadUser", fields: [userId], references: [id], onDelete: Cascade)
+  assignedTo    User?              @relation("CrmLeadAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  activities    CrmActivity[]
+  scoreEntries  CrmScoreEntry[]
+  tags          CrmLeadTag[]
+  followUps     CrmFollowUp[]
+  calls         CrmCallLog[]
+  notes         CrmNote[]
+  statusHistory CrmStatusHistory[]
+  assignments   CrmAssignment[]
 
   @@index([temperature, score])
   @@index([status])
@@ -1402,4 +1413,113 @@ model CrmSetting {
   key       String   @id
   value     Json
   updatedAt DateTime @updatedAt
+}
+
+// ───────────────────── Smart TeleCRM: calls, notes, history, audit (ADR-0029) ─────────────────────
+
+enum CrmCallOutcome {
+  CONNECTED
+  INTERESTED
+  NOT_INTERESTED
+  NO_ANSWER
+  BUSY
+  SWITCHED_OFF
+  WRONG_NUMBER
+  CALLBACK_REQUESTED
+  FOLLOW_UP_REQUIRED
+  PAYMENT_PENDING
+  CONVERTED
+  DO_NOT_CONTACT
+}
+
+/// One call a telecaller made, entered by hand. Duration, provider and recording fields exist
+/// for a future telephony integration and stay empty until a real provider supplies them.
+model CrmCallLog {
+  id               String         @id @default(cuid())
+  leadId           String
+  callerId         String?
+  outcome          CrmCallOutcome
+  calledAt         DateTime
+  durationSeconds  Int?
+  customerResponse String?
+  /// LOW, MEDIUM or HIGH: how interested the customer sounded.
+  interest         String?
+  requirements     String?
+  notes            String?
+  nextFollowUpAt   DateTime?
+  /// Telephony provider name and its call id (null for hand-entered calls).
+  provider         String?
+  providerCallId   String?
+  createdAt        DateTime       @default(now())
+
+  lead   CrmLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  caller User?   @relation("CrmCallCaller", fields: [callerId], references: [id], onDelete: SetNull)
+
+  @@index([leadId, calledAt])
+  @@index([callerId, calledAt])
+  @@index([outcome, calledAt])
+}
+
+model CrmNote {
+  id        String   @id @default(cuid())
+  leadId    String
+  authorId  String?
+  body      String
+  createdAt DateTime @default(now())
+
+  lead   CrmLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  author User?   @relation("CrmNoteAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([leadId, createdAt])
+}
+
+model CrmStatusHistory {
+  id         String         @id @default(cuid())
+  leadId     String
+  fromStatus CrmLeadStatus?
+  toStatus   CrmLeadStatus
+  actorId    String?
+  reason     String?
+  createdAt  DateTime       @default(now())
+
+  lead  CrmLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  actor User?   @relation("CrmStatusActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([leadId, createdAt])
+}
+
+model CrmAssignment {
+  id         String   @id @default(cuid())
+  leadId     String
+  fromUserId String?
+  toUserId   String?
+  actorId    String?
+  reason     String?
+  createdAt  DateTime @default(now())
+
+  lead     CrmLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  fromUser User?   @relation("CrmAssignmentFrom", fields: [fromUserId], references: [id], onDelete: SetNull)
+  toUser   User?   @relation("CrmAssignmentTo", fields: [toUserId], references: [id], onDelete: SetNull)
+  actor    User?   @relation("CrmAssignmentActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([leadId, createdAt])
+  @@index([toUserId, createdAt])
+}
+
+/// Who changed what in the CRM (team changes, assignments, exports, status changes).
+model CrmAuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String
+  entityType String
+  entityId   String
+  summary    String
+  metadata   Json     @default("{}")
+  createdAt  DateTime @default(now())
+
+  actor User? @relation("CrmAuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+  @@index([actorId])
 }

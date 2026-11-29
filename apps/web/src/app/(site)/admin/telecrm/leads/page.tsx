@@ -7,7 +7,7 @@ import { LeadStatusBadge, TemperatureBadge } from '@/components/admin/crm/crm-ui
 import { AdminHeader } from '@/components/admin/list-chrome';
 import { PageLinks } from '@/components/catalog/page-links';
 import { timeAgo } from '@/lib/format';
-import { CRM_VIEWS, getCrmLeads, type CrmLeadQuery } from '@/lib/crm';
+import { CRM_VIEWS, getCrmLeads, getCrmMe, type CrmLeadQuery } from '@/lib/crm';
 import { enumParam, hrefWith, pageParam, type SearchParams, textParam } from '@/lib/list-params';
 
 export const metadata: Metadata = { title: 'CRM leads' };
@@ -83,7 +83,7 @@ export default async function CrmLeadsPage({
     page: pageNumber,
     limit: 25,
   };
-  const { data, meta } = await getCrmLeads(query);
+  const [me, { data, meta }] = await Promise.all([getCrmMe(), getCrmLeads(query)]);
 
   const keep = { view, temperature, status, customerType, assignedToId, sort };
   const href = (nextPage: number) =>
@@ -101,7 +101,7 @@ export default async function CrmLeadsPage({
             : `${new Intl.NumberFormat('en-IN').format(meta.total)} lead${meta.total === 1 ? '' : 's'}`
         }
       />
-      <CrmTabs active={view} />
+      <CrmTabs active={view} showTeam={me.scope === 'ALL'} />
 
       <form method="get" className="flex flex-wrap items-end gap-2" aria-label="Filter leads">
         <input type="hidden" name="view" value={view} />
@@ -192,7 +192,12 @@ export default async function CrmLeadsPage({
               <tr key={lead.id} className="align-top">
                 {queue ? <Td className="font-semibold text-navy">{lead.priority}</Td> : null}
                 <Td className="min-w-56">
-                  <span className="block font-medium">{lead.name ?? lead.email}</span>
+                  <Link
+                    href={`/admin/telecrm/leads/${lead.id}`}
+                    className="block font-medium hover:text-brand-strong"
+                  >
+                    {lead.name ?? lead.email}
+                  </Link>
                   {lead.companyName ? (
                     <span className="block text-xs text-teal">{lead.companyName}</span>
                   ) : null}

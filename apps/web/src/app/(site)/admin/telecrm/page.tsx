@@ -62,7 +62,7 @@ export default async function CrmDashboardPage() {
             : 'Every registration, its activity, and who to call first.'
         }
       />
-      <CrmTabs active="dashboard" />
+      <CrmTabs active="dashboard" showTeam={!own} />
 
       <section aria-labelledby="leads-h" className="flex flex-col gap-3">
         <h2 id="leads-h" className="text-lg font-semibold">

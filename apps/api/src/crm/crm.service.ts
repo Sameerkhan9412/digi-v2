@@ -242,6 +242,15 @@ export class CrmService {
     return { items, total: ranked.length };
   }
 
+  /** Table-shaped rows for these lead ids (used by the customer profile). */
+  async rowsByIds(ids: string[]): Promise<CrmLeadRow[]> {
+    const rows = await this.prisma.crmLead.findMany({
+      where: { id: { in: ids } },
+      select: rowSelect,
+    });
+    return this.toRows(rows, null);
+  }
+
   private async toRows(
     rows: RowRecord[],
     queue: Map<string, { priority: number; reason: string }> | null,

@@ -1,4 +1,5 @@
-import { pickAssignee } from './engine';
+import { describe, expect, it } from 'vitest';
+import { pickAssignee } from './crm-work';
 
 const at = (hours: number) => new Date(Date.UTC(2026, 11, 1, hours));
 

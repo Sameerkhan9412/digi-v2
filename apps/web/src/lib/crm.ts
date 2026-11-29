@@ -33,17 +33,41 @@ export async function getCrmLeads(query: CrmLeadQuery) {
   return page(await api.GET('/api/v1/admin/crm/leads', { params: { query } }), path);
 }
 
-/** The ready-made lead views, in sidebar order. Every dashboard card links to one of these. */
-export const CRM_VIEWS = [
-  { view: 'all', label: 'All leads' },
-  { view: 'new_registrations', label: 'New registrations' },
-  { view: 'super_hot', label: 'Super hot' },
-  { view: 'hot', label: 'Hot' },
-  { view: 'warm', label: 'Warm' },
-  { view: 'cold', label: 'Cold' },
-  { view: 'call_first', label: 'Call first' },
-  { view: 'mine', label: 'My assigned' },
-] as const;
+export type CrmLeadDetail = Schemas['CrmLeadDetail'];
+export type CrmFollowUpRow = Schemas['CrmFollowUpList'][number];
+export type CrmCallRow = Schemas['CrmCallList'][number];
+export type CrmTeamMember = Schemas['CrmTeamList'][number];
+export type CrmFollowUpQuery = NonNullable<
+  paths['/api/v1/admin/crm/follow-ups']['get']['parameters']['query']
+>;
+export type CrmCallQuery = NonNullable<
+  paths['/api/v1/admin/crm/calls']['get']['parameters']['query']
+>;
 
-export const leadsHref = (params: Record<string, string>) =>
-  `/admin/telecrm/leads?${new URLSearchParams(params).toString()}`;
+export async function getCrmLead(id: string): Promise<CrmLeadDetail | null> {
+  const path = `/admin/telecrm/leads/${id}`;
+  const api = await authed(path);
+  return one(await api.GET('/api/v1/admin/crm/leads/{id}', { params: { path: { id } } }), path);
+}
+
+export async function getCrmFollowUps(query: CrmFollowUpQuery) {
+  const path = '/admin/telecrm/follow-ups';
+  const api = await authed(path);
+  return page(await api.GET('/api/v1/admin/crm/follow-ups', { params: { query } }), path);
+}
+
+export async function getCrmCalls(query: CrmCallQuery) {
+  const path = '/admin/telecrm/calls';
+  const api = await authed(path);
+  return page(await api.GET('/api/v1/admin/crm/calls', { params: { query } }), path);
+}
+
+export async function getCrmTeam(): Promise<CrmTeamMember[]> {
+  const path = '/admin/telecrm/team';
+  const api = await authed(path);
+  const team = one(await api.GET('/api/v1/admin/crm/team'), path);
+  if (!team) throw new ApiUnavailableError(404);
+  return team;
+}
+
+export { CALL_OUTCOMES, CRM_VIEWS, leadsHref, outcomeLabel } from './crm-constants';

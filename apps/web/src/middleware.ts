@@ -170,7 +170,13 @@ export async function middleware(request: NextRequest) {
 
   if (needsAuth && !claims) {
     response = loginRedirect(request);
-  } else if (claims && pathname.startsWith('/admin') && claims.role !== 'ADMIN') {
+  } else if (
+    claims &&
+    pathname.startsWith('/admin') &&
+    claims.role !== 'ADMIN' &&
+    // CRM team members are not admins; the API checks their CRM role on every call.
+    !(pathname === '/admin/telecrm' || pathname.startsWith('/admin/telecrm/'))
+  ) {
     response = NextResponse.redirect(new URL('/', request.url));
   } else if (
     claims &&

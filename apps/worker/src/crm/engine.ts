@@ -1,4 +1,7 @@
 import {
+  type AssignmentCandidate,
+  type AssignmentMode,
+  pickAssignee,
   CRM_ACTIVITY_LABELS,
   type CrmActivityType,
   CRM_SCORING_DEFAULTS,
@@ -49,31 +52,6 @@ const ALERTS: Record<string, string> = {
   CALLBACK_REQUESTED: 'asked for a call back',
   MEMBERSHIP_EXPIRING: 'has a membership expiring soon',
 };
-
-export interface Candidate {
-  userId: string;
-  open: number;
-  /** Time of the most recent assignment, for round-robin. */
-  lastAssignedAt: Date | null;
-}
-
-export type AssignmentMode = 'WORKLOAD' | 'ROUND_ROBIN';
-
-/** Who gets the next lead. Workload mode picks the fewest open leads; round robin the longest wait. */
-export function pickAssignee(
-  candidates: readonly Candidate[],
-  mode: AssignmentMode,
-): string | null {
-  if (candidates.length === 0) return null;
-  const sorted = [...candidates].sort((a, b) => {
-    if (mode === 'WORKLOAD' && a.open !== b.open) return a.open - b.open;
-    const at = a.lastAssignedAt?.getTime() ?? 0;
-    const bt = b.lastAssignedAt?.getTime() ?? 0;
-    if (at !== bt) return at - bt;
-    return a.open - b.open || a.userId.localeCompare(b.userId);
-  });
-  return (sorted[0] as Candidate).userId;
-}
 
 export interface BatchResult {
   processed: number;
@@ -486,7 +464,7 @@ export class CrmEngine {
       select: { userId: true },
     });
     if (staff.length === 0) return null;
-    const candidates: Candidate[] = [];
+    const candidates: AssignmentCandidate[] = [];
     for (const member of staff) {
       const [open, last] = await Promise.all([
         tx.crmLead.count({ where: { assignedToId: member.userId, status: { notIn: TERMINAL } } }),

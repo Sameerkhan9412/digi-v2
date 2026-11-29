@@ -13189,6 +13189,1202 @@
           "crm"
         ]
       }
+    },
+    "/api/v1/admin/crm/leads/{id}": {
+      "get": {
+        "description": "Built from the live portal data. Private message contents, passwords, OTPs and payment credentials are never included. Telecallers can only open their own leads.",
+        "operationId": "getCrmLead",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CrmLeadDetail"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not an admin or CRM team member)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (or not one of your leads)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessToken": []
+          }
+        ],
+        "summary": "Customer 360: profile, activity timeline, score reasons, calls, notes and follow-ups",
+        "tags": [
+          "crm"
+        ]
+      }
+    },
+    "/api/v1/admin/crm/leads/{id}/calls": {
+      "post": {
+        "description": "Updates the lead: first contact, status, follow-ups and do-not-contact. Duration is only stored when the caller enters it.",
+        "operationId": "logCrmCall",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LogCrmCallInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CrmCall"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not an admin or CRM team member)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (or not one of your leads)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CONFLICT (customer is do-not-contact)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessToken": []
+          }
+        ],
+        "summary": "Record a call and its outcome",
+        "tags": [
+          "crm"
+        ]
+      }
+    },
+    "/api/v1/admin/crm/leads/{id}/notes": {
+      "post": {
+        "operationId": "addCrmNote",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddCrmNoteInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CrmNote"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not an admin or CRM team member)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (or not one of your leads)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessToken": []
+          }
+        ],
+        "summary": "Add an internal note to a lead",
+        "tags": [
+          "crm"
+        ]
+      }
+    },
+    "/api/v1/admin/crm/leads/{id}/status": {
+      "patch": {
+        "operationId": "changeCrmLeadStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeCrmStatusInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CrmOk"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not an admin or CRM team member)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (or not one of your leads)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessToken": []
+          }
+        ],
+        "summary": "Change a lead’s status",
+        "tags": [
+          "crm"
+        ]
+      }
+    },
+    "/api/v1/admin/crm/leads/{id}/assign": {
+      "post": {
+        "operationId": "assignCrmLead",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignCrmLeadInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CrmOk"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "BAD_REQUEST (not a telecaller)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not an admin or CRM team member)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (or not one of your leads)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessToken": []
+          }
+        ],
+        "summary": "Assign or reassign a lead (admins and sales managers)",
+        "tags": [
+          "crm"
+        ]
+      }
+    },
+    "/api/v1/admin/crm/assignments/auto": {
+      "post": {
+        "description": "WORKLOAD gives each lead to the telecaller with the fewest open leads; ROUND_ROBIN to the one who has waited longest.",
+        "operationId": "autoAssignCrmLeads",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutoAssignCrmInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CrmAutoAssignResult"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not an admin or CRM team member)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessToken": []
+          }
+        ],
+        "summary": "Hand every unassigned lead to the available telecallers",
+        "tags": [
+          "crm"
+        ]
+      }
+    },
+    "/api/v1/admin/crm/leads/{id}/follow-ups": {
+      "post": {
+        "operationId": "scheduleCrmFollowUp",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleCrmFollowUpInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CrmOk"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not an admin or CRM team member)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (or not one of your leads)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessToken": []
+          }
+        ],
+        "summary": "Schedule a follow-up or callback",
+        "tags": [
+          "crm"
+        ]
+      }
+    },
+    "/api/v1/admin/crm/follow-ups/{id}": {
+      "patch": {
+        "operationId": "completeCrmFollowUp",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteCrmFollowUpInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CrmOk"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not an admin or CRM team member)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (or not one of your leads)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessToken": []
+          }
+        ],
+        "summary": "Mark a follow-up done or cancelled",
+        "tags": [
+          "crm"
+        ]
+      }
+    },
+    "/api/v1/admin/crm/follow-ups": {
+      "get": {
+        "operationId": "listCrmFollowUps",
+        "parameters": [
+          {
+            "name": "when",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "today",
+              "type": "string",
+              "enum": [
+                "today",
+                "upcoming",
+                "overdue",
+                "callbacks"
+              ]
+            }
+          },
+          {
+            "name": "assignedToId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 40
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CrmFollowUpList"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not an admin or CRM team member)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessToken": []
+          }
+        ],
+        "summary": "Open follow-ups: today, upcoming, overdue or callbacks",
+        "tags": [
+          "crm"
+        ]
+      }
+    },
+    "/api/v1/admin/crm/calls": {
+      "get": {
+        "operationId": "listCrmCalls",
+        "parameters": [
+          {
+            "name": "outcome",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "CONNECTED",
+                "INTERESTED",
+                "NOT_INTERESTED",
+                "NO_ANSWER",
+                "BUSY",
+                "SWITCHED_OFF",
+                "WRONG_NUMBER",
+                "CALLBACK_REQUESTED",
+                "FOLLOW_UP_REQUIRED",
+                "PAYMENT_PENDING",
+                "CONVERTED",
+                "DO_NOT_CONTACT"
+              ]
+            }
+          },
+          {
+            "name": "callerId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 40
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CrmCallList"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not an admin or CRM team member)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessToken": []
+          }
+        ],
+        "summary": "Calling history (telecallers see their own calls)",
+        "tags": [
+          "crm"
+        ]
+      }
+    },
+    "/api/v1/admin/crm/team": {
+      "get": {
+        "operationId": "listCrmTeam",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CrmTeamList"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not an admin or CRM team member)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessToken": []
+          }
+        ],
+        "summary": "CRM team with workload and today’s calls (not for telecallers)",
+        "tags": [
+          "crm"
+        ]
+      },
+      "post": {
+        "operationId": "addCrmTeamMember",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddCrmTeamMemberInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CrmOk"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not an admin or CRM team member)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (no account with that email)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CONFLICT (already on the team, or an admin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessToken": []
+          }
+        ],
+        "summary": "Add an existing account to the CRM team (admins only)",
+        "tags": [
+          "crm"
+        ]
+      }
+    },
+    "/api/v1/admin/crm/team/{userId}": {
+      "patch": {
+        "operationId": "updateCrmTeamMember",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCrmTeamMemberInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CrmOk"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not an admin or CRM team member)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessToken": []
+          }
+        ],
+        "summary": "Change a team member’s role, availability or targets (admins only)",
+        "tags": [
+          "crm"
+        ]
+      }
     }
   },
   "info": {
@@ -13350,6 +14546,47 @@
         "required": [
           "status",
           "checks"
+        ]
+      },
+      "AddCrmNoteInput": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "body"
+        ]
+      },
+      "AddCrmTeamMemberInput": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "format": "email",
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "SALES_MANAGER",
+              "TELECALLER",
+              "VIEWER"
+            ]
+          },
+          "dailyCallTarget": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          }
+        },
+        "required": [
+          "email",
+          "role"
         ]
       },
       "AdjustCreditsInput": {
@@ -16756,6 +17993,24 @@
           "additionalProperties": false
         }
       },
+      "AssignCrmLeadInput": {
+        "type": "object",
+        "properties": {
+          "assigneeId": {
+            "nullable": true,
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "assigneeId"
+        ]
+      },
       "AuditEntryList": {
         "type": "array",
         "items": {
@@ -16942,6 +18197,19 @@
           "user"
         ],
         "additionalProperties": false
+      },
+      "AutoAssignCrmInput": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "default": "WORKLOAD",
+            "type": "string",
+            "enum": [
+              "WORKLOAD",
+              "ROUND_ROBIN"
+            ]
+          }
+        }
       },
       "BillingSummary": {
         "type": "object",
@@ -18031,6 +19299,31 @@
           "additionalProperties": false
         }
       },
+      "ChangeCrmStatusInput": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "CONTACTED",
+              "INTERESTED",
+              "FOLLOW_UP",
+              "PAYMENT_PENDING",
+              "CONVERTED",
+              "LOST",
+              "DO_NOT_CONTACT"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
       "CmsPage": {
         "type": "object",
         "properties": {
@@ -18578,6 +19871,25 @@
           "categories"
         ],
         "additionalProperties": false
+      },
+      "CompleteCrmFollowUpInput": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "done",
+              "cancel"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "action"
+        ]
       },
       "ConnectDomainInput": {
         "type": "object",
@@ -19640,6 +20952,227 @@
           "additionalProperties": false
         }
       },
+      "CrmAutoAssignResult": {
+        "type": "object",
+        "properties": {
+          "assigned": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "skipped": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "assigned",
+          "skipped"
+        ],
+        "additionalProperties": false
+      },
+      "CrmCall": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "calledAt": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "CONNECTED",
+              "INTERESTED",
+              "NOT_INTERESTED",
+              "NO_ANSWER",
+              "BUSY",
+              "SWITCHED_OFF",
+              "WRONG_NUMBER",
+              "CALLBACK_REQUESTED",
+              "FOLLOW_UP_REQUIRED",
+              "PAYMENT_PENDING",
+              "CONVERTED",
+              "DO_NOT_CONTACT"
+            ]
+          },
+          "durationSeconds": {
+            "nullable": true,
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "customerResponse": {
+            "nullable": true,
+            "type": "string"
+          },
+          "interest": {
+            "nullable": true,
+            "type": "string"
+          },
+          "requirements": {
+            "nullable": true,
+            "type": "string"
+          },
+          "notes": {
+            "nullable": true,
+            "type": "string"
+          },
+          "nextFollowUpAt": {
+            "nullable": true,
+            "type": "string"
+          },
+          "caller": {
+            "nullable": true,
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "calledAt",
+          "outcome",
+          "durationSeconds",
+          "customerResponse",
+          "interest",
+          "requirements",
+          "notes",
+          "nextFollowUpAt",
+          "caller"
+        ],
+        "additionalProperties": false
+      },
+      "CrmCallList": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "calledAt": {
+              "type": "string"
+            },
+            "outcome": {
+              "type": "string",
+              "enum": [
+                "CONNECTED",
+                "INTERESTED",
+                "NOT_INTERESTED",
+                "NO_ANSWER",
+                "BUSY",
+                "SWITCHED_OFF",
+                "WRONG_NUMBER",
+                "CALLBACK_REQUESTED",
+                "FOLLOW_UP_REQUIRED",
+                "PAYMENT_PENDING",
+                "CONVERTED",
+                "DO_NOT_CONTACT"
+              ]
+            },
+            "durationSeconds": {
+              "nullable": true,
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "customerResponse": {
+              "nullable": true,
+              "type": "string"
+            },
+            "interest": {
+              "nullable": true,
+              "type": "string"
+            },
+            "requirements": {
+              "nullable": true,
+              "type": "string"
+            },
+            "notes": {
+              "nullable": true,
+              "type": "string"
+            },
+            "nextFollowUpAt": {
+              "nullable": true,
+              "type": "string"
+            },
+            "caller": {
+              "nullable": true,
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "lead": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "companyName": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "phone": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "companyName",
+                "phone"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "id",
+            "calledAt",
+            "outcome",
+            "durationSeconds",
+            "customerResponse",
+            "interest",
+            "requirements",
+            "notes",
+            "nextFollowUpAt",
+            "caller",
+            "lead"
+          ],
+          "additionalProperties": false
+        }
+      },
       "CrmDashboard": {
         "type": "object",
         "properties": {
@@ -19970,6 +21503,1048 @@
         ],
         "additionalProperties": false
       },
+      "CrmFollowUpList": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "FIRST_CONTACT",
+                "FOLLOW_UP",
+                "CALLBACK"
+              ]
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "OPEN",
+                "DONE",
+                "CANCELLED"
+              ]
+            },
+            "dueAt": {
+              "type": "string"
+            },
+            "note": {
+              "nullable": true,
+              "type": "string"
+            },
+            "completedAt": {
+              "nullable": true,
+              "type": "string"
+            },
+            "assignee": {
+              "nullable": true,
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "lead": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "companyName": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "phone": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "temperature": {
+                  "type": "string",
+                  "enum": [
+                    "UNSCORED",
+                    "COLD",
+                    "WARM",
+                    "HOT",
+                    "SUPER_HOT"
+                  ]
+                },
+                "score": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "NEW",
+                    "CONTACTED",
+                    "INTERESTED",
+                    "FOLLOW_UP",
+                    "PAYMENT_PENDING",
+                    "CONVERTED",
+                    "LOST",
+                    "DO_NOT_CONTACT"
+                  ]
+                },
+                "doNotContact": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "companyName",
+                "phone",
+                "temperature",
+                "score",
+                "status",
+                "doNotContact"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "status",
+            "dueAt",
+            "note",
+            "completedAt",
+            "assignee",
+            "lead"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "CrmLeadDetail": {
+        "type": "object",
+        "properties": {
+          "lead": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "customerId": {
+                "type": "string"
+              },
+              "name": {
+                "nullable": true,
+                "type": "string"
+              },
+              "companyName": {
+                "nullable": true,
+                "type": "string"
+              },
+              "phone": {
+                "nullable": true,
+                "type": "string"
+              },
+              "email": {
+                "type": "string"
+              },
+              "customerType": {
+                "type": "string"
+              },
+              "businessType": {
+                "nullable": true,
+                "type": "string"
+              },
+              "city": {
+                "nullable": true,
+                "type": "string"
+              },
+              "registeredAt": {
+                "type": "string"
+              },
+              "membership": {
+                "nullable": true,
+                "type": "string"
+              },
+              "score": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "temperature": {
+                "type": "string",
+                "enum": [
+                  "UNSCORED",
+                  "COLD",
+                  "WARM",
+                  "HOT",
+                  "SUPER_HOT"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "NEW",
+                  "CONTACTED",
+                  "INTERESTED",
+                  "FOLLOW_UP",
+                  "PAYMENT_PENDING",
+                  "CONVERTED",
+                  "LOST",
+                  "DO_NOT_CONTACT"
+                ]
+              },
+              "tags": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "tag": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tag",
+                    "label",
+                    "reason"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "reason": {
+                "nullable": true,
+                "type": "string"
+              },
+              "latestActivity": {
+                "nullable": true,
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "label"
+                ],
+                "additionalProperties": false
+              },
+              "lastActivityAt": {
+                "nullable": true,
+                "type": "string"
+              },
+              "assignedTo": {
+                "nullable": true,
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "nullable": true,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "additionalProperties": false
+              },
+              "lastCallAt": {
+                "nullable": true,
+                "type": "string"
+              },
+              "nextFollowUpAt": {
+                "nullable": true,
+                "type": "string"
+              },
+              "doNotContact": {
+                "type": "boolean"
+              },
+              "priority": {
+                "nullable": true,
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "source": {
+                "type": "string"
+              },
+              "firstContactAt": {
+                "nullable": true,
+                "type": "string"
+              },
+              "firstContactDueAt": {
+                "nullable": true,
+                "type": "string"
+              },
+              "convertedAt": {
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "customerId",
+              "name",
+              "companyName",
+              "phone",
+              "email",
+              "customerType",
+              "businessType",
+              "city",
+              "registeredAt",
+              "membership",
+              "score",
+              "temperature",
+              "status",
+              "tags",
+              "reason",
+              "latestActivity",
+              "lastActivityAt",
+              "assignedTo",
+              "lastCallAt",
+              "nextFollowUpAt",
+              "doNotContact",
+              "priority",
+              "source",
+              "firstContactAt",
+              "firstContactDueAt",
+              "convertedAt"
+            ],
+            "additionalProperties": false
+          },
+          "customer": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "nullable": true,
+                "type": "string"
+              },
+              "email": {
+                "type": "string"
+              },
+              "phone": {
+                "nullable": true,
+                "type": "string"
+              },
+              "emailVerified": {
+                "type": "boolean"
+              },
+              "registeredAt": {
+                "type": "string"
+              },
+              "lastLoginAt": {
+                "nullable": true,
+                "type": "string"
+              },
+              "blocked": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "name",
+              "email",
+              "phone",
+              "emailVerified",
+              "registeredAt",
+              "lastLoginAt",
+              "blocked"
+            ],
+            "additionalProperties": false
+          },
+          "company": {
+            "nullable": true,
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "slug": {
+                "type": "string"
+              },
+              "businessType": {
+                "type": "string"
+              },
+              "city": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string"
+              },
+              "gstNumber": {
+                "nullable": true,
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "isVerified": {
+                "type": "boolean"
+              },
+              "isExporter": {
+                "type": "boolean"
+              },
+              "products": {
+                "type": "object",
+                "properties": {
+                  "total": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "active": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "pending": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "draft": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "total",
+                  "active",
+                  "pending",
+                  "draft"
+                ],
+                "additionalProperties": false
+              },
+              "recentProducts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "status",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "slug",
+              "businessType",
+              "city",
+              "state",
+              "gstNumber",
+              "status",
+              "isVerified",
+              "isExporter",
+              "products",
+              "recentProducts"
+            ],
+            "additionalProperties": false
+          },
+          "buying": {
+            "type": "object",
+            "properties": {
+              "requirements": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "enquiries": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "recent": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "requirement",
+                        "enquiry"
+                      ]
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id",
+                    "title",
+                    "status",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "requirements",
+              "enquiries",
+              "recent"
+            ],
+            "additionalProperties": false
+          },
+          "membership": {
+            "type": "object",
+            "properties": {
+              "current": {
+                "nullable": true,
+                "type": "object",
+                "properties": {
+                  "plan": {
+                    "type": "string"
+                  },
+                  "startsAt": {
+                    "type": "string"
+                  },
+                  "endsAt": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "plan",
+                  "startsAt",
+                  "endsAt"
+                ],
+                "additionalProperties": false
+              },
+              "payments": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "amountPaise": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "method": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "paidAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "description",
+                    "amountPaise",
+                    "method",
+                    "paidAt"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "failedOrAbandoned": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "current",
+              "payments",
+              "failedOrAbandoned"
+            ],
+            "additionalProperties": false
+          },
+          "logins": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "platform": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "at",
+                "platform"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "timeline": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "points": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "occurredAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "type",
+                "label",
+                "points",
+                "occurredAt"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "scoreEntries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "points": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "occurredAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "reason",
+                "points",
+                "occurredAt"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "tag": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "tag",
+                "label",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "calls": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "calledAt": {
+                  "type": "string"
+                },
+                "outcome": {
+                  "type": "string",
+                  "enum": [
+                    "CONNECTED",
+                    "INTERESTED",
+                    "NOT_INTERESTED",
+                    "NO_ANSWER",
+                    "BUSY",
+                    "SWITCHED_OFF",
+                    "WRONG_NUMBER",
+                    "CALLBACK_REQUESTED",
+                    "FOLLOW_UP_REQUIRED",
+                    "PAYMENT_PENDING",
+                    "CONVERTED",
+                    "DO_NOT_CONTACT"
+                  ]
+                },
+                "durationSeconds": {
+                  "nullable": true,
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "customerResponse": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "interest": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "requirements": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "notes": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "nextFollowUpAt": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "caller": {
+                  "nullable": true,
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "nullable": true,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "id",
+                "calledAt",
+                "outcome",
+                "durationSeconds",
+                "customerResponse",
+                "interest",
+                "requirements",
+                "notes",
+                "nextFollowUpAt",
+                "caller"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "body": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "author": {
+                  "nullable": true,
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "nullable": true,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "id",
+                "body",
+                "createdAt",
+                "author"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "followUps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "FIRST_CONTACT",
+                    "FOLLOW_UP",
+                    "CALLBACK"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "OPEN",
+                    "DONE",
+                    "CANCELLED"
+                  ]
+                },
+                "dueAt": {
+                  "type": "string"
+                },
+                "note": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "completedAt": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "assignee": {
+                  "nullable": true,
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "nullable": true,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "status",
+                "dueAt",
+                "note",
+                "completedAt",
+                "assignee"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "assignments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "from": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "to": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "by": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "reason": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "createdAt",
+                "from",
+                "to",
+                "by",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "statusHistory": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "from": {
+                  "nullable": true,
+                  "type": "string",
+                  "enum": [
+                    "NEW",
+                    "CONTACTED",
+                    "INTERESTED",
+                    "FOLLOW_UP",
+                    "PAYMENT_PENDING",
+                    "CONVERTED",
+                    "LOST",
+                    "DO_NOT_CONTACT"
+                  ]
+                },
+                "to": {
+                  "type": "string",
+                  "enum": [
+                    "NEW",
+                    "CONTACTED",
+                    "INTERESTED",
+                    "FOLLOW_UP",
+                    "PAYMENT_PENDING",
+                    "CONVERTED",
+                    "LOST",
+                    "DO_NOT_CONTACT"
+                  ]
+                },
+                "by": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "reason": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "createdAt",
+                "from",
+                "to",
+                "by",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "permissions": {
+            "type": "object",
+            "properties": {
+              "canWrite": {
+                "type": "boolean"
+              },
+              "canAssign": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "canWrite",
+              "canAssign"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "lead",
+          "customer",
+          "company",
+          "buying",
+          "membership",
+          "logins",
+          "timeline",
+          "scoreEntries",
+          "tags",
+          "calls",
+          "notes",
+          "followUps",
+          "assignments",
+          "statusHistory",
+          "permissions"
+        ],
+        "additionalProperties": false
+      },
       "CrmLeadList": {
         "type": "array",
         "items": {
@@ -20179,6 +22754,137 @@
           "scope"
         ],
         "additionalProperties": false
+      },
+      "CrmNote": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "author": {
+            "nullable": true,
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "body",
+          "createdAt",
+          "author"
+        ],
+        "additionalProperties": false
+      },
+      "CrmOk": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "additionalProperties": false
+      },
+      "CrmTeamList": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "userId": {
+              "type": "string"
+            },
+            "name": {
+              "nullable": true,
+              "type": "string"
+            },
+            "email": {
+              "type": "string"
+            },
+            "role": {
+              "type": "string",
+              "enum": [
+                "SALES_MANAGER",
+                "TELECALLER",
+                "VIEWER"
+              ]
+            },
+            "isActive": {
+              "type": "boolean"
+            },
+            "isAvailable": {
+              "type": "boolean"
+            },
+            "dailyCallTarget": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "monthlySalesTarget": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "callsToday": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "openLeads": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "converted": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "overdue": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "userId",
+            "name",
+            "email",
+            "role",
+            "isActive",
+            "isAvailable",
+            "dailyCallTarget",
+            "monthlySalesTarget",
+            "callsToday",
+            "openLeads",
+            "converted",
+            "overdue"
+          ],
+          "additionalProperties": false
+        }
       },
       "DecideQuotationInput": {
         "type": "object",
@@ -21484,6 +24190,66 @@
           ],
           "additionalProperties": false
         }
+      },
+      "LogCrmCallInput": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "CONNECTED",
+              "INTERESTED",
+              "NOT_INTERESTED",
+              "NO_ANSWER",
+              "BUSY",
+              "SWITCHED_OFF",
+              "WRONG_NUMBER",
+              "CALLBACK_REQUESTED",
+              "FOLLOW_UP_REQUIRED",
+              "PAYMENT_PENDING",
+              "CONVERTED",
+              "DO_NOT_CONTACT"
+            ]
+          },
+          "calledAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "durationSeconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 36000
+          },
+          "customerResponse": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "interest": {
+            "type": "string",
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH"
+            ]
+          },
+          "requirements": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "nextFollowUpAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "outcome"
+        ]
       },
       "LogoutInput": {
         "type": "object",
@@ -24548,6 +27314,31 @@
           "saved"
         ],
         "additionalProperties": false
+      },
+      "ScheduleCrmFollowUpInput": {
+        "type": "object",
+        "properties": {
+          "dueAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "kind": {
+            "default": "FOLLOW_UP",
+            "type": "string",
+            "enum": [
+              "FOLLOW_UP",
+              "CALLBACK"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "dueAt"
+        ]
       },
       "SearchResult": {
         "oneOf": [
@@ -29657,6 +32448,35 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 100000
+          }
+        }
+      },
+      "UpdateCrmTeamMemberInput": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "SALES_MANAGER",
+              "TELECALLER",
+              "VIEWER"
+            ]
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "isAvailable": {
+            "type": "boolean"
+          },
+          "dailyCallTarget": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "monthlySalesTarget": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000000
           }
         }
       },

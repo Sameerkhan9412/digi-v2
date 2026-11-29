@@ -32,5 +32,6 @@ Each major decision gets a short, numbered record. Records are immutable once ac
 | [0026](0026-exporter-flipbooks.md)              | Exporter flipbooks: animated catalogue with sound, PDF import and sharing    | Accepted |
 | [0027](0027-mobile-app.md)                      | iOS and Android app with Expo (React Native)                                 | Accepted |
 | [0028](0028-smart-telecrm.md)                   | Smart TeleCRM inside the admin panel                                         | Accepted |
+| [0029](0029-telecrm-workflow.md)                | Smart TeleCRM workflow: profile, calls, follow-ups, assignment and team      | Accepted |
 
 Template: copy `0001`, keep the headings (Context, Decision, Consequences).

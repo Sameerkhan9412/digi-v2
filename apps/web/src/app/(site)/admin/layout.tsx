@@ -17,6 +17,7 @@ import {
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { DashboardNav, type DashboardNavItem } from '@/components/dashboard/dashboard-nav';
+import { getCurrentUser } from '@/lib/auth/session';
 
 export const metadata: Metadata = {
   title: { template: '%s · Admin', default: 'Admin' },
@@ -44,7 +45,13 @@ const NAV: DashboardNavItem[] = [
  * Admin panel shell. Middleware sends non-admins away; the API re-checks the ADMIN role
  * against the database on every call (ADR-0012).
  */
-export default function AdminLayout({ children }: { children: ReactNode }) {
+export default async function AdminLayout({ children }: { children: ReactNode }) {
+  const user = await getCurrentUser();
+  // CRM team members who are not admins only ever reach /admin/telecrm (middleware); give them
+  // the CRM without the admin menu.
+  if (user && user.role !== 'ADMIN') {
+    return <div className="mx-auto w-full max-w-7xl px-4 py-6 lg:px-6">{children}</div>;
+  }
   return (
     <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)] gap-6 px-4 py-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:px-6">
       <aside className="lg:sticky lg:top-40 lg:self-start">

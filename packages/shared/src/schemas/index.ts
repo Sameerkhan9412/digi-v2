@@ -15,3 +15,4 @@ export * from './user';
 export * from './seller';
 export * from './bulk-products';
 export * from './crm';
+export * from './crm-work';

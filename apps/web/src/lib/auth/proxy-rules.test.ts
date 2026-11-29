@@ -50,6 +50,10 @@ describe('resolveProxyPath', () => {
     ['POST', '/api/v1/admin/companies/c1/moderate'],
     ['PATCH', '/api/v1/admin/pages/about'],
     ['DELETE', '/api/v1/admin/banners/b1'],
+    ['GET', '/api/v1/admin/crm/leads'],
+    ['POST', '/api/v1/admin/crm/leads/l1/calls'],
+    ['PATCH', '/api/v1/admin/crm/follow-ups/f1'],
+    ['POST', '/api/v1/admin/crm/assignments/auto'],
   ])('allows %s %s', (method, path) => {
     expect(resolveProxyPath(segments(path), method)).toBe(path);
   });
@@ -72,6 +76,8 @@ describe('resolveProxyPath', () => {
     ['DELETE', '/api/v1/seller/enquiries/e1'],
     ['GET', '/api/v1/products/p1/views'],
     ['POST', '/api/v1/seller/analytics'],
+    ['DELETE', '/api/v1/admin/crm/leads/l1'],
+    ['POST', '/api/v1/admin/crm/a/b/c/d/e'],
   ])('refuses %s %s', (method, path) => {
     expect(resolveProxyPath(segments(path), method)).toBeNull();
   });

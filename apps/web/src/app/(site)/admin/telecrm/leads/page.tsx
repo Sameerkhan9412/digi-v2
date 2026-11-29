@@ -2,12 +2,13 @@ import { Badge, Button, EmptyState, Table, TBody, Td, Th, THead } from '@digimar
 import { Phone, PhoneCall } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { BULK_FORM_ID, BulkAssignBar, SelectAllRows } from '@/components/admin/crm/crm-forms';
 import { CrmTabs } from '@/components/admin/crm/crm-tabs';
 import { LeadStatusBadge, TemperatureBadge } from '@/components/admin/crm/crm-ui';
 import { AdminHeader } from '@/components/admin/list-chrome';
 import { PageLinks } from '@/components/catalog/page-links';
 import { timeAgo } from '@/lib/format';
-import { CRM_VIEWS, getCrmLeads, getCrmMe, type CrmLeadQuery } from '@/lib/crm';
+import { CRM_VIEWS, getCrmLeads, getCrmMe, getCrmTeam, type CrmLeadQuery } from '@/lib/crm';
 import { enumParam, hrefWith, pageParam, type SearchParams, textParam } from '@/lib/list-params';
 
 export const metadata: Metadata = { title: 'CRM leads' };
@@ -84,6 +85,16 @@ export default async function CrmLeadsPage({
     limit: 25,
   };
   const [me, { data, meta }] = await Promise.all([getCrmMe(), getCrmLeads(query)]);
+  // Admins and sales managers can hand leads to an employee straight from this table.
+  const canAssign = me.role === 'ADMIN' || me.role === 'SALES_MANAGER';
+  const team = canAssign
+    ? (await getCrmTeam())
+        .filter((m) => m.isActive && m.role !== 'VIEWER')
+        .map((m) => ({
+          userId: m.userId,
+          label: `${m.name ?? m.email} (${m.role === 'SALES_MANAGER' ? 'sales manager' : 'telecaller'})`,
+        }))
+    : [];
 
   const keep = { view, temperature, status, customerType, assignedToId, sort };
   const href = (nextPage: number) =>
@@ -176,112 +187,140 @@ export default async function CrmLeadsPage({
           }
         />
       ) : (
-        <Table caption={title}>
-          <THead>
-            <tr>
-              {queue ? <Th>#</Th> : null}
-              <Th>Customer</Th>
-              <Th>{queue ? 'Score and why call' : 'Score and why hot'}</Th>
-              <Th>Latest activity</Th>
-              <Th>Owner</Th>
-              <Th>Status</Th>
-            </tr>
-          </THead>
-          <TBody>
-            {data.map((lead) => (
-              <tr key={lead.id} className="align-top">
-                {queue ? <Td className="font-semibold text-navy">{lead.priority}</Td> : null}
-                <Td className="min-w-56">
-                  <Link
-                    href={`/admin/telecrm/leads/${lead.id}`}
-                    className="block font-medium hover:text-brand-strong"
-                  >
-                    {lead.name ?? lead.email}
-                  </Link>
-                  {lead.companyName ? (
-                    <span className="block text-xs text-teal">{lead.companyName}</span>
-                  ) : null}
-                  <span className="mt-1 flex flex-wrap items-center gap-1 text-xs text-muted">
-                    <Badge variant="neutral">
-                      {lead.customerType === 'SELLER' ? 'Seller' : 'Buyer'}
-                    </Badge>
-                    {lead.membership ? <Badge variant="gold">{lead.membership}</Badge> : null}
-                    {lead.city ? <span>{lead.city}</span> : null}
-                  </span>
-                  {lead.phone ? <span className="mt-1 block text-sm">{lead.phone}</span> : null}
-                  <span className="block break-all text-xs text-muted">{lead.email}</span>
-                  <span className="block text-xs text-muted">
-                    ID {lead.customerId.slice(-8)} · registered {dateText(lead.registeredAt)}
-                  </span>
-                </Td>
-                <Td className="min-w-52 max-w-72">
-                  <span className="flex items-center gap-2">
-                    <span className="font-semibold">{lead.score}</span>
-                    <TemperatureBadge temperature={lead.temperature} />
-                  </span>
-                  <span className="mt-1 block text-sm">
-                    {lead.reason ?? <span className="text-muted">—</span>}
-                  </span>
-                  {lead.tags.length > 1 ? (
-                    <span className="mt-1 flex flex-wrap gap-1">
-                      {lead.tags.map((tag) => (
-                        <span
-                          key={tag.tag}
-                          title={tag.reason}
-                          className="rounded-full bg-surface px-2 py-0.5 text-xs text-teal shadow-neu-raised-sm"
-                        >
-                          {tag.label}
-                        </span>
-                      ))}
-                    </span>
-                  ) : null}
-                </Td>
-                <Td className="text-sm">
-                  {lead.latestActivity ? (
-                    <>
-                      <span className="block">{lead.latestActivity.label}</span>
-                      {lead.lastActivityAt ? (
-                        <time dateTime={lead.lastActivityAt} className="text-xs text-muted">
-                          {timeAgo(lead.lastActivityAt)}
-                        </time>
-                      ) : null}
-                    </>
-                  ) : (
-                    <span className="text-muted">No activity yet</span>
-                  )}
-                </Td>
-                <Td className="text-sm">
-                  {lead.assignedTo ? (
-                    <span className="block">{lead.assignedTo.name ?? 'Team member'}</span>
-                  ) : (
-                    <span className="block text-muted">Unassigned</span>
-                  )}
-                  {lead.nextFollowUpAt ? (
-                    <span className="block text-xs text-muted">
-                      Follow-up{' '}
-                      <time dateTime={lead.nextFollowUpAt}>{timeAgo(lead.nextFollowUpAt)}</time>
-                    </span>
-                  ) : null}
-                </Td>
-                <Td>
-                  <span className="flex flex-col items-start gap-2">
-                    <LeadStatusBadge status={lead.status} />
-                    {lead.phone && !lead.doNotContact ? (
-                      <a
-                        href={`tel:${dialable(lead.phone)}`}
-                        aria-label={`Call ${lead.name ?? lead.email}`}
-                        className="inline-flex items-center gap-1 rounded-control px-3 py-1.5 text-sm font-semibold text-brand-strong shadow-neu-raised-sm hover:shadow-neu-raised"
-                      >
-                        <Phone aria-hidden="true" className="size-4" />
-                        Call
-                      </a>
-                    ) : null}
-                  </span>
-                </Td>
+        <>
+          {canAssign ? (
+            <BulkAssignBar
+              team={team}
+              total={meta.total}
+              shown={data.length}
+              filter={{ view, q, temperature, status, customerType, assignedToId }}
+            />
+          ) : null}
+          <Table caption={title}>
+            <THead>
+              <tr>
+                {canAssign ? (
+                  <Th>
+                    <SelectAllRows />
+                  </Th>
+                ) : null}
+                {queue ? <Th>#</Th> : null}
+                <Th>Customer</Th>
+                <Th>{queue ? 'Score and why call' : 'Score and why hot'}</Th>
+                <Th>Latest activity</Th>
+                <Th>Owner</Th>
+                <Th>Status</Th>
               </tr>
-            ))}
-          </TBody>
-        </Table>
+            </THead>
+            <TBody>
+              {data.map((lead) => (
+                <tr key={lead.id} className="align-top">
+                  {canAssign ? (
+                    <Td>
+                      <input
+                        type="checkbox"
+                        name="leadId"
+                        value={lead.id}
+                        form={BULK_FORM_ID}
+                        disabled={lead.doNotContact}
+                        aria-label={`Select ${lead.name ?? lead.email}`}
+                        className="size-4 accent-brand"
+                      />
+                    </Td>
+                  ) : null}
+                  {queue ? <Td className="font-semibold text-navy">{lead.priority}</Td> : null}
+                  <Td className="min-w-56">
+                    <Link
+                      href={`/admin/telecrm/leads/${lead.id}`}
+                      className="block font-medium hover:text-brand-strong"
+                    >
+                      {lead.name ?? lead.email}
+                    </Link>
+                    {lead.companyName ? (
+                      <span className="block text-xs text-teal">{lead.companyName}</span>
+                    ) : null}
+                    <span className="mt-1 flex flex-wrap items-center gap-1 text-xs text-muted">
+                      <Badge variant="neutral">
+                        {lead.customerType === 'SELLER' ? 'Seller' : 'Buyer'}
+                      </Badge>
+                      {lead.membership ? <Badge variant="gold">{lead.membership}</Badge> : null}
+                      {lead.city ? <span>{lead.city}</span> : null}
+                    </span>
+                    {lead.phone ? <span className="mt-1 block text-sm">{lead.phone}</span> : null}
+                    <span className="block break-all text-xs text-muted">{lead.email}</span>
+                    <span className="block text-xs text-muted">
+                      ID {lead.customerId.slice(-8)} · registered {dateText(lead.registeredAt)}
+                    </span>
+                  </Td>
+                  <Td className="min-w-52 max-w-72">
+                    <span className="flex items-center gap-2">
+                      <span className="font-semibold">{lead.score}</span>
+                      <TemperatureBadge temperature={lead.temperature} />
+                    </span>
+                    <span className="mt-1 block text-sm">
+                      {lead.reason ?? <span className="text-muted">—</span>}
+                    </span>
+                    {lead.tags.length > 1 ? (
+                      <span className="mt-1 flex flex-wrap gap-1">
+                        {lead.tags.map((tag) => (
+                          <span
+                            key={tag.tag}
+                            title={tag.reason}
+                            className="rounded-full bg-surface px-2 py-0.5 text-xs text-teal shadow-neu-raised-sm"
+                          >
+                            {tag.label}
+                          </span>
+                        ))}
+                      </span>
+                    ) : null}
+                  </Td>
+                  <Td className="text-sm">
+                    {lead.latestActivity ? (
+                      <>
+                        <span className="block">{lead.latestActivity.label}</span>
+                        {lead.lastActivityAt ? (
+                          <time dateTime={lead.lastActivityAt} className="text-xs text-muted">
+                            {timeAgo(lead.lastActivityAt)}
+                          </time>
+                        ) : null}
+                      </>
+                    ) : (
+                      <span className="text-muted">No activity yet</span>
+                    )}
+                  </Td>
+                  <Td className="text-sm">
+                    {lead.assignedTo ? (
+                      <span className="block">{lead.assignedTo.name ?? 'Team member'}</span>
+                    ) : (
+                      <span className="block text-muted">Unassigned</span>
+                    )}
+                    {lead.nextFollowUpAt ? (
+                      <span className="block text-xs text-muted">
+                        Follow-up{' '}
+                        <time dateTime={lead.nextFollowUpAt}>{timeAgo(lead.nextFollowUpAt)}</time>
+                      </span>
+                    ) : null}
+                  </Td>
+                  <Td>
+                    <span className="flex flex-col items-start gap-2">
+                      <LeadStatusBadge status={lead.status} />
+                      {lead.phone && !lead.doNotContact ? (
+                        <a
+                          href={`tel:${dialable(lead.phone)}`}
+                          aria-label={`Call ${lead.name ?? lead.email}`}
+                          className="inline-flex items-center gap-1 rounded-control px-3 py-1.5 text-sm font-semibold text-brand-strong shadow-neu-raised-sm hover:shadow-neu-raised"
+                        >
+                          <Phone aria-hidden="true" className="size-4" />
+                          Call
+                        </a>
+                      ) : null}
+                    </span>
+                  </Td>
+                </tr>
+              ))}
+            </TBody>
+          </Table>
+        </>
       )}
       <PageLinks page={meta.page} pageCount={meta.pageCount} hrefFor={href} />
     </div>

@@ -17,6 +17,10 @@ import {
   type AssignLeadInput,
   assignLeadSchema,
   type AutoAssignInput,
+  type BulkAssignInput,
+  bulkAssignResultSchema,
+  bulkAssignSchema,
+  addTeamMemberResultSchema,
   autoAssignResultSchema,
   autoAssignSchema,
   type ChangeStatusInput,
@@ -158,6 +162,24 @@ export class CrmWorkController {
     return this.work.autoAssign(access, body);
   }
 
+  @Post('assignments/bulk')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    operationId: 'bulkAssignCrmLeads',
+    summary: 'Give a batch of leads, with their calling history, to one employee',
+    description:
+      'Send `leadIds` (the leads picked in the table, up to 200) or a `filter` (every lead in a view, up to 500). Closed and do-not-contact leads and leads the employee already has are skipped. Admins and sales managers only.',
+  })
+  @ApiZodBody('BulkAssignCrmInput', bulkAssignSchema)
+  @ApiOkEnvelope({ name: 'CrmBulkAssignResult', schema: bulkAssignResultSchema })
+  @ApiErrorResponses({ status: 400, description: 'BAD_REQUEST (not a telecaller or manager)' })
+  bulkAssign(
+    @CurrentCrm() access: CrmAccess,
+    @Body(new ZodValidationPipe(bulkAssignSchema)) body: BulkAssignInput,
+  ) {
+    return this.work.bulkAssign(access, body);
+  }
+
   @Post('leads/:id/follow-ups')
   @ApiOperation({ operationId: 'scheduleCrmFollowUp', summary: 'Schedule a follow-up or callback' })
   @ApiZodBody('ScheduleCrmFollowUpInput', scheduleFollowUpSchema)
@@ -235,12 +257,14 @@ export class CrmWorkController {
   @Post('team')
   @ApiOperation({
     operationId: 'addCrmTeamMember',
-    summary: 'Add an existing account to the CRM team (admins only)',
+    summary: 'Add an employee to the CRM team (admins only)',
+    description:
+      'Uses the person\x27s Digimart 360 account, or creates one when `name` is given. They get an email telling them to sign in with a one-time code.',
   })
   @ApiZodBody('AddCrmTeamMemberInput', addTeamMemberSchema)
-  @ApiOkEnvelope({ name: 'CrmOk', schema: okSchema })
+  @ApiOkEnvelope({ name: 'CrmAddTeamMemberResult', schema: addTeamMemberResultSchema })
   @ApiErrorResponses(
-    { status: 404, description: 'NOT_FOUND (no account with that email)' },
+    { status: 400, description: 'BAD_REQUEST (name needed to create a new account)' },
     { status: 409, description: 'CONFLICT (already on the team, or an admin)' },
   )
   addMember(

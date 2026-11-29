@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import {
   ERROR_CODES,
   MAX_DEVICES_PER_USER,
@@ -50,6 +50,8 @@ export interface NewUserData {
 
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
+
   constructor(private readonly prisma: PrismaService) {}
 
   /**
@@ -126,7 +128,30 @@ export class UsersService {
     if (!user.emailVerified && fill.emailVerified) data.emailVerified = fill.emailVerified;
     if (!user.name && fill.name) data.name = fill.name;
     if (!user.image && fill.image) data.image = fill.image;
-    return this.prisma.user.update({ where: { id: user.id }, data, select: meSelect });
+    const updated = await this.prisma.user.update({
+      where: { id: user.id },
+      data,
+      select: meSelect,
+    });
+    await this.recordCrmLogin(user.id);
+    return updated;
+  }
+
+  /**
+   * Tells the CRM about a sign-in (one event per user per day). The CRM is optional: a failure
+   * here is logged and never blocks the sign-in.
+   */
+  private async recordCrmLogin(userId: string): Promise<void> {
+    const now = new Date();
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now);
+    try {
+      await this.prisma.crmEvent.createMany({
+        data: [{ eventKey: `login:${userId}:${day}`, userId, type: 'LOGIN', occurredAt: now }],
+        skipDuplicates: true,
+      });
+    } catch (error) {
+      this.logger.warn({ err: error, userId }, 'Could not record the CRM login event');
+    }
   }
 
   async updateProfile(id: string, input: { name?: string; phone?: string }): Promise<MeRecord> {

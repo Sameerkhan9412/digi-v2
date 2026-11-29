@@ -222,6 +222,10 @@ model User {
   notificationPreferences NotificationPreference[]
   adminActions            AdminAuditLog[]
   payments                Payment[]
+  crmStaff                CrmStaff?                @relation("CrmStaffUser")
+  crmLead                 CrmLead?                 @relation("CrmLeadUser")
+  crmAssignedLeads        CrmLead[]                @relation("CrmLeadAssignee")
+  crmFollowUps            CrmFollowUp[]            @relation("CrmFollowUpAssignee")
 
   @@index([role])
   @@index([isBlocked])
@@ -1161,4 +1165,241 @@ model Flipbook {
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
   @@index([status])
+}
+
+// ───────────────────────────── Smart TeleCRM (ADR-0028) ─────────────────────────────
+// CRM data lives beside the marketplace tables and points at the existing User (the customer id).
+// Nothing here is read by public pages, and CRM failures never block a registration or payment.
+
+enum CrmStaffRole {
+  SALES_MANAGER
+  TELECALLER
+  VIEWER
+}
+
+/// Lead temperature comes from the score. Status (below) is tracked separately.
+enum CrmTemperature {
+  UNSCORED
+  COLD
+  WARM
+  HOT
+  SUPER_HOT
+}
+
+enum CrmLeadStatus {
+  NEW
+  CONTACTED
+  INTERESTED
+  FOLLOW_UP
+  PAYMENT_PENDING
+  CONVERTED
+  LOST
+  DO_NOT_CONTACT
+}
+
+enum CrmLeadSource {
+  REGISTRATION
+  HISTORICAL_SYNC
+  IMPORT
+  MANUAL
+}
+
+enum CrmEventStatus {
+  PENDING
+  PROCESSED
+  SKIPPED
+  FAILED
+}
+
+enum CrmFollowUpKind {
+  FIRST_CONTACT
+  FOLLOW_UP
+  CALLBACK
+}
+
+enum CrmFollowUpStatus {
+  OPEN
+  DONE
+  CANCELLED
+}
+
+/// A user who works in the CRM besides ADMINs (who always have full access). Kept apart from
+/// the `Role` enum so no existing guard or token changes.
+model CrmStaff {
+  id                 String       @id @default(cuid())
+  userId             String       @unique
+  role               CrmStaffRole
+  isActive           Boolean      @default(true)
+  /// Available for new assignments (a telecaller on leave sets this off).
+  isAvailable        Boolean      @default(true)
+  dailyCallTarget    Int          @default(40)
+  monthlySalesTarget Int          @default(0)
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  user User @relation("CrmStaffUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([role, isActive, isAvailable])
+}
+
+/// One CRM lead per customer (unique userId): registration retries can never duplicate it.
+model CrmLead {
+  id                String         @id @default(cuid())
+  userId            String         @unique
+  companyId         String?
+  source            CrmLeadSource  @default(REGISTRATION)
+  /// Snapshot for the list view; the 360 view reads the live user and company.
+  name              String?
+  companyName       String?
+  phone             String?
+  email             String
+  businessType      String?
+  city              String?
+  state             String?
+  customerType      String         @default("BUYER")
+  score             Int            @default(0)
+  temperature       CrmTemperature @default(UNSCORED)
+  status            CrmLeadStatus  @default(NEW)
+  assignedToId      String?
+  assignedAt        DateTime?
+  registeredAt      DateTime
+  firstContactAt    DateTime?
+  /// First-contact service-level deadline.
+  firstContactDueAt DateTime?
+  lastActivityAt    DateTime?
+  lastActivityType  String?
+  lastCallAt        DateTime?
+  nextFollowUpAt    DateTime?
+  doNotContact      Boolean        @default(false)
+  convertedAt       DateTime?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  user         User            @relation("CrmLeadUser", fields: [userId], references: [id], onDelete: Cascade)
+  assignedTo   User?           @relation("CrmLeadAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  activities   CrmActivity[]
+  scoreEntries CrmScoreEntry[]
+  tags         CrmLeadTag[]
+  followUps    CrmFollowUp[]
+
+  @@index([temperature, score])
+  @@index([status])
+  @@index([assignedToId, status])
+  @@index([registeredAt])
+  @@index([lastActivityAt])
+  @@index([nextFollowUpAt])
+}
+
+/// Customer activity shown on the 360 timeline. Linked to the event that produced it, which
+/// makes processing idempotent.
+model CrmActivity {
+  id         String   @id @default(cuid())
+  leadId     String
+  userId     String
+  type       String
+  /// Related record, e.g. "Enquiry:abc123".
+  entityRef  String?
+  /// Points this activity added (0 when a limit capped it).
+  points     Int      @default(0)
+  occurredAt DateTime
+  /// Minimal context. Never passwords, OTPs, message text or payment credentials.
+  metadata   Json     @default("{}")
+  eventId    String   @unique
+  createdAt  DateTime @default(now())
+
+  lead CrmLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId, occurredAt])
+  @@index([userId, type, occurredAt])
+}
+
+/// Every score change with its reason. The score is the sum of entries inside the rolling window.
+model CrmScoreEntry {
+  id         String   @id @default(cuid())
+  leadId     String
+  type       String
+  points     Int
+  reason     String
+  occurredAt DateTime
+  createdAt  DateTime @default(now())
+
+  lead CrmLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId, occurredAt])
+  @@index([leadId, type, occurredAt])
+}
+
+/// Admin-editable overrides of the default scoring rules (defaults live in @digimart/shared).
+model CrmScoringRule {
+  id        String   @id @default(cuid())
+  type      String   @unique
+  points    Int
+  /// How many times this activity can score inside the rolling window.
+  windowCap Int      @default(1)
+  isEnabled Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Intent tag such as MEMBERSHIP_INTERESTED, with the exact reason shown to the telecaller.
+model CrmLeadTag {
+  id        String   @id @default(cuid())
+  leadId    String
+  tag       String
+  reason    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  lead CrmLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@unique([leadId, tag])
+}
+
+model CrmFollowUp {
+  id          String            @id @default(cuid())
+  leadId      String
+  kind        CrmFollowUpKind
+  status      CrmFollowUpStatus @default(OPEN)
+  dueAt       DateTime
+  assigneeId  String?
+  note        String?
+  completedAt DateTime?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  lead     CrmLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  assignee User?   @relation("CrmFollowUpAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+
+  @@index([leadId, status])
+  @@index([assigneeId, status, dueAt])
+  @@index([status, dueAt])
+}
+
+/// Inbox of customer events. `eventKey` is unique, so the same business fact (for example
+/// "enquiry abc submitted") is recorded once no matter how often the reconciler or API sees it.
+model CrmEvent {
+  id          String         @id @default(cuid())
+  eventKey    String         @unique
+  userId      String
+  type        String
+  entityRef   String?
+  occurredAt  DateTime
+  metadata    Json           @default("{}")
+  /// True for events replayed from existing records: they get no score and no alerts.
+  historical  Boolean        @default(false)
+  status      CrmEventStatus @default(PENDING)
+  attempts    Int            @default(0)
+  lastError   String?
+  processedAt DateTime?
+  createdAt   DateTime       @default(now())
+
+  @@index([status, occurredAt])
+  @@index([userId, occurredAt])
+}
+
+/// Small key-value store for CRM state (reconciler cursor, thresholds, assignment mode).
+model CrmSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
 }

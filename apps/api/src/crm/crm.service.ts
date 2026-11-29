@@ -450,6 +450,8 @@ export class CrmService {
       }),
     );
 
+    const me = access.role === 'ADMIN' ? null : await this.myDay(access.userId, today);
+
     return {
       scope: access.scope,
       totals: {
@@ -470,7 +472,31 @@ export class CrmService {
         conversions: series(conversions),
         salesPaise: series(salesByDay),
       },
+      me,
       executives,
+    };
+  }
+
+  /** One team member's own day: calls against target, and leads still waiting for a first call. */
+  private async myDay(userId: string, today: Date) {
+    const mine: Prisma.CrmLeadWhereInput = { assignedToId: userId };
+    const [staff, callsToday, callsThisWeek, toContact, assignedToday] = await Promise.all([
+      this.prisma.crmStaff.findUnique({ where: { userId }, select: { dailyCallTarget: true } }),
+      this.prisma.crmCallLog.count({ where: { callerId: userId, calledAt: { gte: today } } }),
+      this.prisma.crmCallLog.count({
+        where: { callerId: userId, calledAt: { gte: new Date(today.getTime() - 6 * DAY_MS) } },
+      }),
+      this.prisma.crmLead.count({
+        where: { ...mine, status: { notIn: CLOSED }, doNotContact: false, firstContactAt: null },
+      }),
+      this.prisma.crmLead.count({ where: { ...mine, assignedAt: { gte: today } } }),
+    ]);
+    return {
+      callsToday,
+      callsThisWeek,
+      dailyCallTarget: staff?.dailyCallTarget ?? 0,
+      toContact,
+      assignedToday,
     };
   }
 

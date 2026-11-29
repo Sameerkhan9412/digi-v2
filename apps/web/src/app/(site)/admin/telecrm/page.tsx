@@ -6,6 +6,7 @@ import { CrmTabs } from '@/components/admin/crm/crm-tabs';
 import { DayBars } from '@/components/admin/crm/crm-ui';
 import { AdminHeader } from '@/components/admin/list-chrome';
 import { rupees } from '@/lib/billing-format';
+import { sendTelecallerToPanel } from '@/lib/crm-redirect';
 import { getCrmDashboard, leadsHref } from '@/lib/crm';
 
 export const metadata: Metadata = { title: 'Smart TeleCRM' };
@@ -49,6 +50,7 @@ function Stat({
 }
 
 export default async function CrmDashboardPage() {
+  await sendTelecallerToPanel('/telecaller');
   const d = await getCrmDashboard();
   const own = d.scope === 'OWN';
 

@@ -6,6 +6,7 @@ import { redirect } from 'next/navigation';
 import { AddMemberForm, AutoAssignButton, MemberControls } from '@/components/admin/crm/crm-forms';
 import { CrmTabs } from '@/components/admin/crm/crm-tabs';
 import { AdminHeader } from '@/components/admin/list-chrome';
+import { sendTelecallerToPanel } from '@/lib/crm-redirect';
 import { getCrmMe, getCrmTeam, leadsHref } from '@/lib/crm';
 
 export const metadata: Metadata = { title: 'CRM team' };
@@ -17,6 +18,7 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 export default async function CrmTeamPage() {
+  await sendTelecallerToPanel('/telecaller');
   const me = await getCrmMe();
   // Telecallers have no team view (the API refuses it too).
   if (me.scope === 'OWN') redirect('/admin/telecrm');

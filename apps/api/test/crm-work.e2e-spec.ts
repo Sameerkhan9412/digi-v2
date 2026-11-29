@@ -503,8 +503,10 @@ describe('Smart TeleCRM workflow (e2e)', () => {
     await ctx.prisma.crmFollowUp.deleteMany();
     const lead = await makeLead('Follow Me', { assignedToId: ids.caller });
     const other = await makeLead('Not Mine', { assignedToId: ids.other });
-    const today = new Date();
-    today.setUTCHours(6, 30, 0, 0); // 12:00 in India: inside today's window whenever the test runs
+    // 12:00 on today's date in India (UTC+5:30), so it is inside today's window whenever this runs.
+    const ist = 330 * 60 * 1000;
+    const istDay = Math.floor((Date.now() + ist) / (24 * hour)) * 24 * hour - ist;
+    const today = new Date(istDay + 12 * hour);
     const make = (leadId: string, dueAt: Date, kind: 'FOLLOW_UP' | 'CALLBACK' = 'FOLLOW_UP') =>
       ctx.prisma.crmFollowUp.create({ data: { leadId, kind, dueAt, assigneeId: ids.caller } });
     await make(lead.id, today);

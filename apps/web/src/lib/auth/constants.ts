@@ -13,6 +13,7 @@ export const PROTECTED_PATHS = [
   /^\/seller(\/|$)/,
   /^\/buyer(\/|$)/,
   /^\/admin(\/|$)/,
+  /^\/telecaller(\/|$)/,
   /^\/messages(\/|$)/,
   /^\/account(\/|$)/,
 ];

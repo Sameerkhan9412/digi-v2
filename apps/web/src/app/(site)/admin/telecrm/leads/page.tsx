@@ -7,6 +7,7 @@ import { CrmTabs } from '@/components/admin/crm/crm-tabs';
 import { LeadStatusBadge, TemperatureBadge } from '@/components/admin/crm/crm-ui';
 import { AdminHeader } from '@/components/admin/list-chrome';
 import { PageLinks } from '@/components/catalog/page-links';
+import { sendTelecallerToPanel } from '@/lib/crm-redirect';
 import { timeAgo } from '@/lib/format';
 import { CRM_VIEWS, getCrmLeads, getCrmMe, getCrmTeam, type CrmLeadQuery } from '@/lib/crm';
 import { enumParam, hrefWith, pageParam, type SearchParams, textParam } from '@/lib/list-params';
@@ -63,6 +64,7 @@ export default async function CrmLeadsPage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
+  await sendTelecallerToPanel('/telecaller/leads');
   const params = await searchParams;
   const view = enumParam(params, 'view', VIEW_VALUES) ?? 'all';
   const temperature = enumParam(params, 'temperature', TEMPERATURES);

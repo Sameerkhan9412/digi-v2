@@ -4555,6 +4555,13 @@ export interface components {
                     count: number;
                 }[];
             };
+            me: {
+                callsToday: number;
+                callsThisWeek: number;
+                dailyCallTarget: number;
+                toContact: number;
+                assignedToday: number;
+            } | null;
             executives: {
                 id: string;
                 name: string | null;

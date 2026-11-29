@@ -225,6 +225,86 @@ describe('Smart TeleCRM (e2e)', () => {
     expect(second.deductions).toBe(0);
   });
 
+  it('treats a new customer as a registration even when another event arrives first', async () => {
+    const caller = await ctx.prisma.user.findUniqueOrThrow({
+      where: { email: 'caller@digimart.example' },
+    });
+
+    // Real sign-ups verify the email a few milliseconds BEFORE the account row is stamped, so the
+    // "email verified" event sorts ahead of "registered".
+    const createdAt = new Date();
+    const early = await ctx.prisma.user.create({
+      data: {
+        email: 'early.verified@buyer.example',
+        name: 'Early Verified',
+        createdAt,
+        emailVerified: new Date(createdAt.getTime() - 5),
+      },
+    });
+    await run();
+    let state = await lead('early.verified@buyer.example');
+    expect(state.source).toBe('REGISTRATION');
+    expect(state.assignedToId).toBe(caller.id);
+    expect(state.followUps).toEqual([
+      expect.objectContaining({ kind: 'FIRST_CONTACT', status: 'OPEN' }),
+    ]);
+    expect(state.score).toBe(65); // 60 registration + 5 email verified
+    expect(state.tags.map((t) => t.tag)).toContain('NEW_REGISTRATION');
+    const alerts = await ctx.prisma.notification.findMany({ where: { userId: caller.id } });
+    expect(
+      alerts.some((a) => a.body?.includes('Early Verified') && a.title === 'New registration'),
+    ).toBe(true);
+
+    // The sign-in event is written by the API the instant the account exists, before the
+    // collector has seen the registration.
+    const racer = await ctx.prisma.user.create({
+      data: { email: 'race.login@buyer.example', name: 'Race Login' },
+    });
+    await ctx.prisma.crmEvent.create({
+      data: {
+        eventKey: `login:${racer.id}:race`,
+        userId: racer.id,
+        type: 'LOGIN',
+        occurredAt: new Date(),
+      },
+    });
+    await engine.processPending(500); // the sign-in event is processed alone, first
+    state = await lead('race.login@buyer.example');
+    expect(state.source).toBe('REGISTRATION');
+    expect(state.followUps).toHaveLength(1);
+    await run(); // the registration event arrives afterwards
+    state = await lead('race.login@buyer.example');
+    expect(await ctx.prisma.crmLead.count({ where: { userId: racer.id } })).toBe(1);
+    expect(state.score).toBe(65); // 60 registration + 5 sign-in, counted once
+    expect(state.followUps).toHaveLength(1);
+
+    // An old customer who signs in after the CRM is on is not a registration.
+    await ctx.prisma.user.create({
+      data: {
+        email: 'old.timer@buyer.example',
+        name: 'Old Timer',
+        createdAt: new Date('2025-06-01'),
+      },
+    });
+    const oldUser = await ctx.prisma.user.findUniqueOrThrow({
+      where: { email: 'old.timer@buyer.example' },
+    });
+    await ctx.prisma.crmEvent.create({
+      data: {
+        eventKey: `login:${oldUser.id}:x`,
+        userId: oldUser.id,
+        type: 'LOGIN',
+        occurredAt: new Date(),
+      },
+    });
+    await engine.processPending(500);
+    const oldLead = await lead('old.timer@buyer.example');
+    expect(oldLead.source).toBe('HISTORICAL_SYNC');
+    expect(oldLead.assignedToId).toBeNull();
+    expect(oldLead.followUps).toHaveLength(0);
+    void early;
+  });
+
   it('never breaks the marketplace when CRM data is empty or removed', async () => {
     await ctx.prisma.$executeRawUnsafe('TRUNCATE "CrmEvent"');
     await ctx.prisma.crmLead.deleteMany();
